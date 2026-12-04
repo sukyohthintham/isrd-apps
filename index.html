@@ -366,7 +366,7 @@ body.hide-cost .costcol{display:none!important}
    - v= ไม่ตรงปัจจุบัน → replace เป็นปัจจุบัน (ดึงไฟล์ใหม่จาก cache)
    APP_VERSION ของจริงประกาศด้านล่าง แต่ฝังเลขไว้ตรงนี้ให้ตรงกันตอน build */
 (function(){
-  var CUR = '20261119b'; /* << sync กับ APP_VERSION ทุกครั้งที่ deploy */
+  var CUR = '20261204a'; /* << sync กับ APP_VERSION ทุกครั้งที่ deploy */
   var m = location.search.match(/[?&]v=([^&]*)/);
   var cur = m ? m[1] : null;
   if(cur !== CUR){
@@ -2045,8 +2045,11 @@ body.hide-cost .costcol{display:none!important}
         <datalist id="m_brand_list"></datalist>
         <div id="m_brand_hint" style="font-size:10px;margin-top:3px;display:none"></div>
       </div>
-      <div class="mfield"><label>Month</label>
-        <select id="m_month"><option>M2</option><option>M3</option><option>M4</option><option>M5</option><option>M6</option><option>M7</option><option>M8</option><option>M9</option><option>M10</option><option>M11</option><option>M12</option></select>
+      <div class="mfield"><label>Month / ปี</label>
+        <div style="display:flex;gap:6px">
+          <select id="m_month" style="flex:1"><option>M1</option><option>M2</option><option>M3</option><option>M4</option><option>M5</option><option>M6</option><option>M7</option><option>M8</option><option>M9</option><option>M10</option><option>M11</option><option>M12</option></select>
+          <select id="m_year" style="width:96px"><option>2026</option><option>2027</option></select>
+        </div>
       </div>
     </div>
     <div class="mrow2">
@@ -2384,7 +2387,7 @@ var FB_PATH = 'isrd2026';
    2. เช็ค Firebase /_app_version ตอนเปิดเว็บ + real-time
    3. ถ้า remote > local → แสดง banner + auto reload ใน 5 วินาที
    ────────────────────────────────────────────────────────── */
-var APP_VERSION = '20261119b';
+var APP_VERSION = '20261204a';
 window.APP_VERSION = APP_VERSION;
 console.log('[App] version:', APP_VERSION);
 
@@ -2858,6 +2861,7 @@ function fbPushTracking() {
       mfgType: d.mfgType||'',
       imgHidden: d.imgHidden||false,
       poStatus: d.poStatus||'',
+      planYear: d.planYear||0,
       printStatus: d.printStatus||'',
       printedBy: d.printedBy||'',
       printedByName: d.printedByName||'',
@@ -3002,6 +3006,7 @@ function buildSalesFeed(){
       eta:       d.eta || '',
       img:       /^https?:\/\//i.test(img) ? img : '',   /* base64 หนักเกิน → dashboard fallback รูปจาก Master */
       planMonth: getDisplayMonth(d) || '',
+      planYear:  getPlanYear(d),
       planQty:   planQty,
       actualQty: actualQty,
       pct:       planQty > 0 ? Math.round(actualQty / planQty * 1000) / 10 : 0,
@@ -4906,6 +4911,33 @@ function getDisplayMonth(d){
   return normalizeMonth(d.month||'');
 }
 
+/* ══ YEAR-AWARE helpers (แยกปี Plan 26/27) ══ */
+function getPlanYear(d){
+  if(d){
+    var py=parseInt(d.planYear); if(py>2000) return py;
+    var dt=(typeof _parseDMY==='function')?(_parseDMY(d.eta||'')||_parseDMY(d.etd||'')):null;
+    if(dt) return dt.getFullYear();
+  }
+  return 2026; /* ข้อมูลเก่าไม่มีปี = ปี 2026 */
+}
+function getIbYear(ib){
+  if(ib){
+    var dt=(typeof _parseDMY==='function')?_parseDMY(ib.date||ib.receiveDate||''):null;
+    if(dt) return dt.getFullYear();
+    var py=parseInt(ib.planYear); if(py>2000) return py;
+  }
+  return 2026;
+}
+function yy2(y){ return (''+(parseInt(y)||2026)).slice(-2); }
+function fmtMY(m, yy){ return m? (m+'-'+yy2(yy)) : m; }
+function _trkGetYear(){ try{ return localStorage.getItem('isrd_trk_year')||'2026'; }catch(e){ return '2026'; } }
+window._setTrkYear=function(y){ try{ localStorage.setItem('isrd_trk_year', y); }catch(e){} if(typeof renderTrackSummary==='function') renderTrackSummary(); };
+function _inTrkYr(x){ var ty=_trkGetYear(); return ty==='all' || getPlanYear(x)==ty; }
+function _inTrkYrIb(ib){ var ty=_trkGetYear(); return ty==='all' || getIbYear(ib)==ty; }
+function _myKeyTrk(x){ var m=getDisplayMonth(x); if(!m) return 'ไม่ระบุ'; return _trkGetYear()==='all'? (m+'-'+yy2(getPlanYear(x))) : m; }
+function _myKeyIb(ib){ var m=normalizeMonth(ib.month||'')||ib.month; if(!m) return 'ไม่ระบุ'; return _trkGetYear()==='all'? (m+'-'+yy2(getIbYear(ib))) : m; }
+function _lblMY(k){ return (k && k!=='ไม่ระบุ' && (''+k).indexOf('-')<0) ? (k+'-'+yy2(_trkGetYear())) : k; }
+
 /* ══ ACTUAL INBOUND LOOKUP ════════════════════════════════════
    หา actualQty ที่รับเข้าคลังจริงจาก IB_DATA ที่ match กับ tracking item
    ใช้ในตาราง Tracking column "รับจริง" และ "% Accuracy"
@@ -4919,7 +4951,27 @@ function _gaqTrkSet(){
   for(var k=0;k<DATA.length;k++){ var t=DATA[k]; if(!t) continue; var pn=(t.pod||t.po||'').replace(/[^a-zA-Z0-9]/g,'').toUpperCase(); if(pn) m[pn+'\u0000'+((t.sku||'').trim())]=1; }
   _gaqSet=m; _gaqSetLen=DATA.length; _gaqSetRef=DATA; return m;
 }
-function _gaqInvalidate(){ _gaqSetRef=null; }
+function _gaqInvalidate(){ _gaqSetRef=null; _gaqCRef=null; }
+/* set ของ (PO+SKU+color) ที่มีในแถว tracking — แก้เคส SKU+PO เดียวกันอยู่หลายแถว (คนละสี/คนละ Plan)
+   ไม่ให้ยอดรับไปโผล่ทั้งคู่ (รับพ่วง) · ปลอดภัย: มีผลเฉพาะตอน inbound มีสี + มีแถวพี่น้องที่สีตรง */
+var _gaqCSet=null,_gaqCLen=-1,_gaqCRef=null;
+function _gaqTrkColorSet(){
+  if(_gaqCRef===DATA && _gaqCLen===DATA.length && _gaqCSet) return _gaqCSet;
+  var m={};
+  for(var k=0;k<DATA.length;k++){ var t=DATA[k]; if(!t) continue;
+    var pn=(t.pod||t.po||'').replace(/[^a-zA-Z0-9]/g,'').toUpperCase();
+    var cl=(t.color||'').trim();
+    if(pn && cl) m[pn+'\u0000'+((t.sku||'').trim())+'\u0000'+cl]=1;
+  }
+  _gaqCSet=m;_gaqCLen=DATA.length;_gaqCRef=DATA;return m;
+}
+/* true = inbound ก้อนนี้เป็นของ "แถวสีอื่นที่ PO+SKU เดียวกัน" (สีตรง inbound) → แถวปัจจุบันไม่ควรนับ
+   คืน false (นับตามเดิม) ถ้า inbound ไม่มีสี / สีตรงแถวนี้ / ไม่มีแถวพี่น้องที่สีตรง → ไม่ regress */
+function _ibOwnedByColorSibling(rowColor, ibColor, podN, sku){
+  ibColor=(ibColor||'').trim(); rowColor=(rowColor||'').trim();
+  if(!ibColor || ibColor===rowColor) return false;
+  return !!_gaqTrkColorSet()[podN+'\u0000'+sku+'\u0000'+ibColor];
+}
 function getActualQty(d){
   if(!d || !d.model) return null;
   if(typeof IB_DATA === 'undefined' || !IB_DATA.length) return null;
@@ -4938,8 +4990,8 @@ function getActualQty(d){
       if(!ibk) continue;
       var ibkPoN = (ibk.po||'').replace(/[^a-zA-Z0-9]/g,'').toUpperCase();
       if(ibkPoN && ibkPoN===podN && (ibk.sku||'').trim()===sku){
-        sum += (parseInt(ibk.actualQty)||0);
         poFound = true;
+        if(!_ibOwnedByColorSibling(color, ibk.color, podN, sku)) sum += (parseInt(ibk.actualQty)||0);
       }
     }
     /* ถ้ามี inbound ที่อ้าง PO นี้จริง → ใช้ยอดนี้เลย (ไม่ปนกับ PO อื่น)
@@ -5010,7 +5062,7 @@ function getActualQtyInMonth(d, targetMonth){
       var ibkPoN = (ibk.po||'').replace(/[^a-zA-Z0-9]/g,'').toUpperCase();
       if(ibkPoN && ibkPoN===podN && (ibk.sku||'').trim()===sku){
         poFound = true;
-        if(ibMonthMatch(ibk)) sum += (parseInt(ibk.actualQty)||0);
+        if(!_ibOwnedByColorSibling(color, ibk.color, podN, sku) && ibMonthMatch(ibk)) sum += (parseInt(ibk.actualQty)||0);
       }
     }
     if(poFound) return sum;
@@ -5066,7 +5118,7 @@ function getReceiveMonths(d, _keyFn){
     IB_DATA.forEach(function(ib){
       if(!ib) return;
       var ibPoN=(ib.po||'').replace(/[^a-zA-Z0-9]/g,'').toUpperCase();
-      if(ibPoN===podN && (ib.sku||'').trim()===sku){ addM(ib); poFound=true; }
+      if(ibPoN===podN && (ib.sku||'').trim()===sku){ poFound=true; if(!_ibOwnedByColorSibling(color, ib.color, podN, sku)) addM(ib); }
     });
     if(poFound) return _sortMonthKeys(Object.keys(months), months);
   }
@@ -6739,7 +6791,7 @@ function _renderWeekly(){
     var mn=((typeof getDisplayMonth==='function'?getDisplayMonth(d):(d.month||''))||'').toString();
     var m=(mn.match(/(\d+)/)||[])[1];
     if(!m) return null;
-    var yr=(function(){ var dt=_parseDMY(d.eta); return dt?dt.getFullYear():new Date().getFullYear(); })();
+    var yr=(function(){ var dt=_parseDMY(d.eta); return dt?dt.getFullYear():getPlanYear(d); })();
     return yr+'-'+(m.length<2?'0'+m:m);
   }
   /* รายเดือน: สร้าง periodList ใหม่จาก Month field ให้ครบ (รวมของที่ยังไม่มี ETA) */
@@ -6749,7 +6801,7 @@ function _renderWeekly(){
       if(isCancelled(d))return; if((parseInt(d.total)||0)<=0)return;
       var per=_periodOf(d); if(per)_moS[per]=1;
       /* รวมเดือนที่รับจริงด้วย (กัน column หายเมื่อรับต่างเดือน plan) */
-      var _yr=(function(){var dt=_parseDMY(d.eta);return dt?dt.getFullYear():new Date().getFullYear();})();
+      var _yr=(function(){var dt=_parseDMY(d.eta);return dt?dt.getFullYear():getPlanYear(d);})();
       var _rms=(typeof getReceiveMonths==='function')?getReceiveMonths(d):[];
       (_rms||[]).forEach(function(rm){ var mm=((rm.month||'').toString().match(/(\d+)/)||[])[1]; if(mm)_moS[_yr+'-'+(mm.length<2?'0'+mm:mm)]=1; });
     });
@@ -6782,7 +6834,7 @@ function _renderWeekly(){
       var q=parseInt(ib.actualQty)||0; if(q<=0) return;
       var dt=_parseDMY(ib.date||ib.receiveDate||''), rp;
       if(mxMode==='week'){ if(!dt) return; rp=_isoWeek(dt); }
-      else { var mm=dt?('M'+(dt.getMonth()+1)):normalizeMonth(ib.month||''); var yr=dt?dt.getFullYear():new Date().getFullYear(); rp=mm?_perOfMonthStr(mm,yr):null; }
+      else { var mm=dt?('M'+(dt.getMonth()+1)):normalizeMonth(ib.month||''); var yr=dt?dt.getFullYear():getIbYear(ib); rp=mm?_perOfMonthStr(mm,yr):null; }
       if(!rp || periodList.indexOf(rp)===-1) return;
       var dim=dimFn(ib); var ba=bucket(dim,rp);
       if(mxUnit==='sku'){
@@ -8197,9 +8249,10 @@ function renderTrackSummary(){
   /* ── Plan + SKU count จาก Tracking (ไม่นับ Cancel) ── */
   filtered.forEach(function(x){
     if(isCancelled(x)) return; /* ของยกเลิก ไม่นับเป็น Plan */
+    if(!_inTrkYr(x)) return; /* กรองปีที่เลือก */
     var qty = parseInt(x.total)||0;
     totalQty += qty;
-    var m = getDisplayMonth(x) || 'ไม่ระบุ';
+    var m = _myKeyTrk(x);
     var b = getDisplayBrand(x) || 'ไม่ระบุ';
     if(!byMonth[m]) byMonth[m] = {sku:0, qty:0, actual:0};
     byMonth[m].sku++; byMonth[m].qty += qty;
@@ -8218,11 +8271,13 @@ function renderTrackSummary(){
   var byReceivePlan = {};
   (typeof IB_DATA !== 'undefined' ? IB_DATA : []).forEach(function(ib){
     if(!ib || !ib.model) return;
+    if(!_inTrkYrIb(ib)) return; /* กรองปีที่เลือก */
     var actual = parseInt(ib.actualQty)||0;
     if(actual <= 0) return;
     totalActual += actual;
     /* เดือนที่ "รับจริง" — ใช้ ib.month เป็นหลัก (เดือนที่ user ตั้งตอนบันทึก) */
-    var rm = normalizeMonth(ib.month||'') || ib.month || 'ไม่ระบุ';
+    var rmBare = normalizeMonth(ib.month||'') || ib.month || 'ไม่ระบุ';
+    var rm = _myKeyIb(ib);
     var b = (ib.brand||'').trim() || 'ไม่ระบุ';
     if(!byMonth[rm]) byMonth[rm] = {sku:0, qty:0, actual:0};
     byMonth[rm].actual += actual;
@@ -8234,7 +8289,7 @@ function renderTrackSummary(){
 
     /* ── หา Plan Month จาก Tracking (ใช้ helper กลาง _matchTracking) ── */
     var planMonth = rm; /* default = สมมุติว่าตรง ถ้าหา tracking ไม่เจอ */
-    var matched = _matchTracking(ib, rm);
+    var matched = _matchTracking(ib, rmBare);
     if(matched){
       /* ── ข้ามของที่ match กับ tracking ที่ Cancel — ให้ตรงกับการ์ดซ้าย (ไม่นับ Cancel) ── */
       if(isCancelled(matched)) return;
@@ -8243,7 +8298,7 @@ function renderTrackSummary(){
          - plan เข้า M4 มารับจริง M5 = slip มาช้า → Plan M4
          - plan เข้า M6 มารับจริง M5 = มาก่อนแผน → Plan M6
          ไม่พึ่ง originalMonth (legacy ค้างผิด) และไม่ override ด้วยเดือนรับจริง */
-      planMonth = normalizeMonth(matched.month || matched.originalMonth || '') || planMonth;
+      planMonth = _myKeyTrk(matched) || planMonth;
     }
     if(!byReceivePlan[rm]) byReceivePlan[rm] = {};
     if(!byReceivePlan[rm][planMonth]) byReceivePlan[rm][planMonth] = {_total:0, _brands:{}};
@@ -8256,6 +8311,8 @@ function renderTrackSummary(){
 
   /* sort M1 → M12 */
   var monthKeys = Object.keys(byMonth).sort(function(a,b){
+    var ya = parseInt((a.match(/-(\d+)$/)||[0,0])[1]), yb = parseInt((b.match(/-(\d+)$/)||[0,0])[1]);
+    if(ya!==yb) return ya-yb;
     var na = parseInt((a.match(/M(\d+)/)||[0,999])[1]);
     var nb = parseInt((b.match(/M(\d+)/)||[0,999])[1]);
     return na - nb;
@@ -8269,7 +8326,8 @@ function renderTrackSummary(){
   var byPlanMonth = {};
   (filtered||[]).forEach(function(x){
     if(isCancelled(x)) return;
-    var pm = getDisplayMonth(x) || normalizeMonth(x.month||'') || 'ไม่ระบุ';
+    if(!_inTrkYr(x)) return;
+    var pm = _myKeyTrk(x);
     var b  = (x.brand||'').trim() || 'ไม่ระบุ';
     var bKey = _trackBrandGrouped ? brandGroupMain(b) : b;
     var plan = parseInt(x.total)||0;
@@ -8317,7 +8375,7 @@ function renderTrackSummary(){
     var planQty = 0, received = 0;
     (filtered||[]).forEach(function(x){
       if(isCancelled(x)) return;
-      if((getDisplayMonth(x)||'') !== m) return;
+      if(!_inTrkYr(x) || _myKeyTrk(x) !== m) return;
       planQty += parseInt(x.total)||0;
       var a = getActualQty(x);
       if(a !== null) received += a;
@@ -8404,7 +8462,7 @@ function renderTrackSummary(){
   var _ovCol = _ovPct>=100?'#10b981':(_ovPct>=90?'#f59e0b':(_ovPct>0?'#3b82f6':'#94a3b8'));
   var monthsOpen=(_trkGetView()==='months');
   var monthSel = _trackSummaryMonth;
-  var _selChip = monthSel ? '<span onclick="event.stopPropagation();window._setTrackSummaryMonth(null)" style="font-size:11px;font-weight:700;color:#1e40af;background:#dbeafe;border:1px solid #93c5fd;border-radius:50px;padding:2px 10px;cursor:pointer;white-space:nowrap" title="ล้างการเลือกเดือน">กำลังดู: '+esc(monthSel)+' ✕</span>' : '';
+  var _selChip = monthSel ? '<span onclick="event.stopPropagation();window._setTrackSummaryMonth(null)" style="font-size:11px;font-weight:700;color:#1e40af;background:#dbeafe;border:1px solid #93c5fd;border-radius:50px;padding:2px 10px;cursor:pointer;white-space:nowrap" title="ล้างการเลือกเดือน">กำลังดู: '+esc(_lblMY(monthSel))+' ✕</span>' : '';
   var ovHeader = document.getElementById('track-summary-ov');
   if(!ovHeader){ ovHeader=document.createElement('div'); ovHeader.id='track-summary-ov'; ovHeader.style.cssText='margin-bottom:10px'; box.parentNode.insertBefore(ovHeader, box); }
   ovHeader.innerHTML =
@@ -8426,6 +8484,21 @@ function renderTrackSummary(){
   tabsEl.innerHTML =
     '<button onclick="window._setTrkView(\'months\')" style="'+_tabBase+(_trkView==='months'?_tabOn:_tabOff)+'">📅 ตามเดือน</button>'+
     '<button onclick="window._setTrkView(\'brands\')" style="'+_tabBase+(_trkView==='brands'?_tabOn:_tabOff)+'">🏷️ ตามแบรนด์</button>';
+  /* ── YEAR SWITCH (แยกปี Plan) ── */
+  var _ty=_trkGetYear();
+  var _yrSet={}; (DATA||[]).forEach(function(x){ if(!isCancelled(x)) _yrSet[getPlanYear(x)]=1; }); _yrSet[2026]=1; _yrSet[new Date().getFullYear()]=1;
+  var _yrArr=Object.keys(_yrSet).map(Number).sort(function(a,b){return a-b;});
+  var yrEl=document.getElementById('track-summary-years');
+  if(!yrEl){ yrEl=document.createElement('div'); yrEl.id='track-summary-years'; box.parentNode.insertBefore(yrEl, box); }
+  if(monthsOpen){
+    var _pB='padding:5px 15px;border-radius:50px;font-size:13px;font-weight:700;cursor:pointer;border:1px solid var(--border);font-family:ui-monospace,monospace;';
+    var _pOn='background:#2563eb;color:#fff;border-color:#2563eb', _pOff='background:var(--card-bg);color:var(--text2)';
+    yrEl.style.cssText='display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap';
+    yrEl.innerHTML='<span style="font-size:12px;font-weight:700;color:var(--text3)">🗓️ ปี:</span>'+
+      _yrArr.map(function(y){ return '<button onclick="window._setTrkYear(\''+y+'\')" style="'+_pB+(_ty==(''+y)?_pOn:_pOff)+'">'+y+'</button>'; }).join('')+
+      '<button onclick="window._setTrkYear(\'all\')" style="'+_pB+(_ty==='all'?_pOn:_pOff)+'">ทุกปี</button>';
+    yrEl.style.display='flex';
+  } else if(yrEl){ yrEl.style.display='none'; }
   var html = '';
   var monthColors = ['#10b981','#06b6d4','#3b82f6','#6366f1','#8b5cf6','#a855f7','#d946ef','#ec4899','#f43f5e','#f97316','#f59e0b','#eab308'];
   monthKeys.forEach(function(m){
@@ -8433,7 +8506,7 @@ function renderTrackSummary(){
     var c = monthColors[idx % 12] || '#6b7280';
     var b = byMonth[m];
     html += _miniCard({
-      label:m, icon:'📅', color:c,
+      label:_lblMY(m), icon:'📅', color:c,
       sku:b.sku, plan:b.qty, actual:b.actual,
       planAcc: _planAccuracy(m),
       planRecv: _planReceived(m),
@@ -8500,7 +8573,7 @@ function renderTrackSummary(){
       '<div style="background:#fff;border:1px solid '+rmCol+'40;border-left:4px solid '+rmCol+';border-radius:12px;padding:16px 18px;flex:1;min-width:480px">'+
       /* หัว + toggle */
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">'+
-        '<span style="font-weight:700;color:'+rmCol+';font-size:15px">📥 รับจาก Plan '+esc(_trackSummaryMonth)+' <span style="font-size:11px;color:var(--text3);font-weight:400">· รับมาแล้วทุกเดือน (ไม่สนว่าเข้าคลังเดือนไหน)</span></span>'+
+        '<span style="font-weight:700;color:'+rmCol+';font-size:15px">📥 รับจาก Plan '+esc(_lblMY(_trackSummaryMonth))+' <span style="font-size:11px;color:var(--text3);font-weight:400">· รับมาแล้วทุกเดือน (ไม่สนว่าเข้าคลังเดือนไหน)</span></span>'+
         '<button onclick="window._toggleTrackBrandGroup()" style="background:'+(_trackBrandGrouped?'#10b981':'#94a3b8')+'15;border:1px solid '+(_trackBrandGrouped?'#10b981':'#94a3b8')+'50;color:'+(_trackBrandGrouped?'#10b981':'#64748b')+';font-size:12px;padding:3px 9px;border-radius:6px;cursor:pointer;font-weight:600" title="สลับ แบรนด์ย่อย / รวมแบรนด์หลัก">'+
           (_trackBrandGrouped ? '🧩 รวมแบรนด์หลัก' : '🔖 แบรนด์ย่อย')+' ⇄</button>'+
       '</div>'+
@@ -8806,13 +8879,14 @@ window._showPlanBrandSku = function(m, brandKey){
   var items=[], planSum=0, recvSum=0;
   src.forEach(function(x){
     if(isCancelled(x)) return;
-    var pm = getDisplayMonth(x) || normalizeMonth(x.month||'') || 'ไม่ระบุ';
-    if(pm!==m) return;
+    if(!_inTrkYr(x)) return;
+    var pmBare = getDisplayMonth(x) || normalizeMonth(x.month||'') || 'ไม่ระบุ';
+    if(_myKeyTrk(x)!==m) return;
     var b=(x.brand||'').trim()||'ไม่ระบุ';
     var bKey = (typeof _trackBrandGrouped!=='undefined' && _trackBrandGrouped) ? brandGroupMain(b) : b;
     if(bKey!==brandKey) return;
     var plan=parseInt(x.total)||0;
-    var act=(typeof getActualQtyInMonth==='function')?(getActualQtyInMonth(x,pm)||0):0;
+    var act=(typeof getActualQtyInMonth==='function')?(getActualQtyInMonth(x,pmBare)||0):0;
     planSum+=plan; recvSum+=act;
     items.push({sku:x.sku||'',model:x.model||'',color:x.color||'',brand:b,plan:plan,recv:act,status:x.status||'',vendor:x.vendor||''});
   });
@@ -8836,7 +8910,7 @@ window._showPlanBrandSku = function(m, brandKey){
   if(!modal){ modal=document.createElement('div'); modal.id='_planBrandSkuModal'; modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:10001;display:flex;align-items:center;justify-content:center;padding:20px'; modal.onclick=function(e){if(e.target===modal)modal.style.display='none';}; document.body.appendChild(modal); }
   modal.innerHTML='<div style="background:var(--card,#fff);border-radius:14px;max-width:840px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.3)">'+
     '<div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px">'+
-      '<div><div style="font-weight:700;font-size:15px;color:var(--text)">📦 '+esc(brandKey)+' · แผน '+esc(m)+'</div>'+
+      '<div><div style="font-weight:700;font-size:15px;color:var(--text)">📦 '+esc(brandKey)+' · แผน '+esc(_lblMY(m))+'</div>'+
       '<div style="font-size:12px;color:var(--text3);margin-top:2px">'+items.length+' SKU · Plan <b>'+planSum.toLocaleString()+'</b> · รับจริง <b style="color:#6366f1">'+recvSum.toLocaleString()+'</b> · <b style="color:'+totCol+'">'+pctTot+'%</b></div></div>'+
       '<button onclick="document.getElementById(\'_planBrandSkuModal\').style.display=\'none\'" style="background:var(--bg2,#f1f5f9);border:none;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:16px;color:var(--text2)">✕</button>'+
     '</div>'+
@@ -8854,8 +8928,8 @@ window._showPendingSku = function(m){
   var pending = [], received = [];
   (DATA||[]).forEach(function(x){
     if(isCancelled(x)) return;
-    var pm = getDisplayMonth(x) || normalizeMonth(x.month||'') || '';
-    if(pm !== m) return;
+    if(!_inTrkYr(x)) return;
+    if(_myKeyTrk(x) !== m) return;
     var act = getActualQty(x); if(act===null) act = 0;
     var item = {
       sku: x.sku||'', model: x.model||'', color: x.color||'',
@@ -9827,6 +9901,7 @@ document.getElementById('addtrackbtn').onclick=function(){
   ['m_total','m_price'].forEach(function(id){document.getElementById(id).value='';});
   document.getElementById('m_etd').value='';
   document.getElementById('m_eta').value='';
+  var _my=document.getElementById('m_year'); if(_my) _my.value=_trkGetYear();
   buildVendorDrop();
   bindSkuAC();
   bindSkuAC();
@@ -9951,6 +10026,7 @@ window.editTrack=function(idx){
   if(brandEl2){ brandEl2.value=x.brand||''; buildBrandDatalist(); }
   var monthSel=document.getElementById('m_month');
   for(var i=0;i<monthSel.options.length;i++){if(monthSel.options[i].value===x.month)monthSel.selectedIndex=i;}
+  var yrSel=document.getElementById('m_year'); if(yrSel) yrSel.value=''+getPlanYear(x);
   var statusSel=document.getElementById('m_status');
   for(var i=0;i<statusSel.options.length;i++){if(statusSel.options[i].value===x.status)statusSel.selectedIndex=i;}
   var vendorSel=document.getElementById('m_vendor_sel');
@@ -10044,6 +10120,7 @@ document.getElementById('savetrackbtn').onclick=function(){
   var brand  =(document.getElementById('m_brand')||{value:''}).value||'';
   var status =(document.getElementById('m_status')||{value:''}).value||'';
   var month  =(document.getElementById('m_month')||{value:''}).value||'';
+  var planYear=parseInt((document.getElementById('m_year')||{value:''}).value)||0;
   var printSt= editIdx>=0 && DATA[editIdx] ? (DATA[editIdx].printStatus||'') : '';
   var obj={
     sku:(document.getElementById('m_sku')||{value:''}).value.trim(),
@@ -10051,6 +10128,7 @@ document.getElementById('savetrackbtn').onclick=function(){
     total:parseInt((document.getElementById('m_total')||{value:'0'}).value)||0,
     price:parseFloat((document.getElementById('m_price')||{value:'0'}).value)||0,
     month:month,
+    planYear:planYear,
     vendor:(document.getElementById('m_vendor_sel')||{value:''}).value||'',
     status:status,
     etd:_fmtDate((document.getElementById('m_etd')||{value:''}).value||''),

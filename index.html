@@ -366,7 +366,7 @@ body.hide-cost .costcol{display:none!important}
    - v= ไม่ตรงปัจจุบัน → replace เป็นปัจจุบัน (ดึงไฟล์ใหม่จาก cache)
    APP_VERSION ของจริงประกาศด้านล่าง แต่ฝังเลขไว้ตรงนี้ให้ตรงกันตอน build */
 (function(){
-  var CUR = '20261204a'; /* << sync กับ APP_VERSION ทุกครั้งที่ deploy */
+  var CUR = '20261204b'; /* << sync กับ APP_VERSION ทุกครั้งที่ deploy */
   var m = location.search.match(/[?&]v=([^&]*)/);
   var cur = m ? m[1] : null;
   if(cur !== CUR){
@@ -2387,7 +2387,7 @@ var FB_PATH = 'isrd2026';
    2. เช็ค Firebase /_app_version ตอนเปิดเว็บ + real-time
    3. ถ้า remote > local → แสดง banner + auto reload ใน 5 วินาที
    ────────────────────────────────────────────────────────── */
-var APP_VERSION = '20261204a';
+var APP_VERSION = '20261204b';
 window.APP_VERSION = APP_VERSION;
 console.log('[App] version:', APP_VERSION);
 
@@ -4919,6 +4919,13 @@ function getPlanYear(d){
     if(dt) return dt.getFullYear();
   }
   return 2026; /* ข้อมูลเก่าไม่มีปี = ปี 2026 */
+}
+function _parseMonthYear(raw){
+  var s=(raw==null?'':(''+raw)).trim();
+  var m=normalizeMonth(s), yr=0;
+  var ym=s.toUpperCase().match(/^M\.?\s*\d{1,2}\s*[-\/]\s*(\d{2}|\d{4})\s*$/);
+  if(ym){ var y=parseInt(ym[1],10); if(y>0) yr=(y<100?2000+y:y); }
+  return {month:m, year:(yr>2000?yr:0)};
 }
 function getIbYear(ib){
   if(ib){
@@ -10285,7 +10292,7 @@ function parseRowsImport(rows){
       price_thb:parseFloat(iPthb>-1?r[iPthb]:0)||0,
       cost_thb:parseFloat(iCost>-1?r[iCost]:0)||0,
       costSheet:parseFloat(iCS>-1?r[iCS]:0)||0,
-      month:(iMo>-1?r[iMo]:'').toString(),vendor:(iV>-1?r[iV]:'').toString(),
+      month:(iMo>-1?r[iMo]:'').toString(),planYear:_parseMonthYear(iMo>-1?r[iMo]:'').year,vendor:(iV>-1?r[iV]:'').toString(),
       status:(iSt>-1?r[iSt]:'Waiting Order').toString()||'Waiting Order',
       etd:fmtDate(iETD>-1?r[iETD]:''),eta:fmtDate(iETA>-1?r[iETA]:''),
       tracking:(iTr>-1?r[iTr]:'').toString(),
@@ -10309,7 +10316,7 @@ document.getElementById('confirm-import').onclick=function(){
     DATA.unshift({brand:r.brand||brand,model:r.model,color:r.color,total:r.total,
       sku:r.sku||'',
       price:r.price,price_thb:r.price_thb||0,cost_thb:r.cost_thb||0,costSheet:r.costSheet||0,
-      month:r.month,vendor:r.vendor,status:r.status,etd:r.etd,eta:r.eta,
+      month:r.month,planYear:r.planYear||0,vendor:r.vendor,status:r.status,etd:r.etd,eta:r.eta,
       tracking:r.tracking,pod:r.pod||'',mfgType:r.mfgType||'',
       img:'',addedBy:currentUser?currentUser.user:'—',addedAt:now+ii});
   });
@@ -12602,7 +12609,7 @@ function parseRowsImport2(rows){
       price:parseFloat(iP>-1?r[iP]:0)||0,price_thb:parseFloat(iPthb>-1?r[iPthb]:0)||0,
       cost_thb:parseFloat(iCost>-1?r[iCost]:0)||0,
       costSheet:parseFloat(iCS>-1?r[iCS]:0)||0,
-      month:(iMo>-1?r[iMo]:'').toString(),vendor:(iV>-1?r[iV]:'').toString(),
+      month:(iMo>-1?r[iMo]:'').toString(),planYear:_parseMonthYear(iMo>-1?r[iMo]:'').year,vendor:(iV>-1?r[iV]:'').toString(),
       status:(iSt>-1?r[iSt]:'Waiting Order').toString()||'Waiting Order',
       etd:fmtDate(iETD>-1?r[iETD]:''),eta:fmtDate(iETA>-1?r[iETA]:''),
       tracking:(iTr>-1?r[iTr]:'').toString(),pod:(iPOD>-1?r[iPOD]:'').toString(),
@@ -12634,7 +12641,7 @@ function confirmImport2(){
   _importRows2.forEach(function(r,ii){
     DATA.unshift({brand:r.brand||brand,model:r.model,color:r.color,total:r.total,
       sku:r.sku||'',price:r.price,price_thb:r.price_thb||0,cost_thb:r.cost_thb||0,costSheet:r.costSheet||0,
-      month:r.month,vendor:r.vendor,status:r.status,etd:r.etd,eta:r.eta,
+      month:r.month,planYear:r.planYear||0,vendor:r.vendor,status:r.status,etd:r.etd,eta:r.eta,
       tracking:r.tracking,pod:r.pod||'',mfgType:r.mfgType||'',
       img:'',addedBy:currentUser?currentUser.user:'—',addedAt:now+ii});
   });

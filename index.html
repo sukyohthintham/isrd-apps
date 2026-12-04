@@ -366,7 +366,7 @@ body.hide-cost .costcol{display:none!important}
    - v= ไม่ตรงปัจจุบัน → replace เป็นปัจจุบัน (ดึงไฟล์ใหม่จาก cache)
    APP_VERSION ของจริงประกาศด้านล่าง แต่ฝังเลขไว้ตรงนี้ให้ตรงกันตอน build */
 (function(){
-  var CUR = '20261204b'; /* << sync กับ APP_VERSION ทุกครั้งที่ deploy */
+  var CUR = '20261204c'; /* << sync กับ APP_VERSION ทุกครั้งที่ deploy */
   var m = location.search.match(/[?&]v=([^&]*)/);
   var cur = m ? m[1] : null;
   if(cur !== CUR){
@@ -2387,7 +2387,7 @@ var FB_PATH = 'isrd2026';
    2. เช็ค Firebase /_app_version ตอนเปิดเว็บ + real-time
    3. ถ้า remote > local → แสดง banner + auto reload ใน 5 วินาที
    ────────────────────────────────────────────────────────── */
-var APP_VERSION = '20261204b';
+var APP_VERSION = '20261204c';
 window.APP_VERSION = APP_VERSION;
 console.log('[App] version:', APP_VERSION);
 
@@ -4938,7 +4938,7 @@ function getIbYear(ib){
 function yy2(y){ return (''+(parseInt(y)||2026)).slice(-2); }
 function fmtMY(m, yy){ return m? (m+'-'+yy2(yy)) : m; }
 function _trkGetYear(){ try{ return localStorage.getItem('isrd_trk_year')||'2026'; }catch(e){ return '2026'; } }
-window._setTrkYear=function(y){ try{ localStorage.setItem('isrd_trk_year', y); }catch(e){} if(typeof renderTrackSummary==='function') renderTrackSummary(); };
+window._setTrkYear=function(y){ try{ localStorage.setItem('isrd_trk_year', y); }catch(e){} if(typeof applyFilters==='function') applyFilters(); if(typeof renderTrackSummary==='function') renderTrackSummary(); };
 function _inTrkYr(x){ var ty=_trkGetYear(); return ty==='all' || getPlanYear(x)==ty; }
 function _inTrkYrIb(ib){ var ty=_trkGetYear(); return ty==='all' || getIbYear(ib)==ty; }
 function _myKeyTrk(x){ var m=getDisplayMonth(x); if(!m) return 'ไม่ระบุ'; return _trkGetYear()==='all'? (m+'-'+yy2(getPlanYear(x))) : m; }
@@ -8141,15 +8141,13 @@ function rebuildMonthFilter(){
   if(!sel) return;
   var cur = sel.value;
   var months = [];
-  DATA.forEach(function(d){ if(d.month && months.indexOf(d.month)<0) months.push(d.month); });
+  DATA.forEach(function(d){ if(!_inTrkYr(d)) return; var _k=_myKeyTrk(d); if(_k && _k!=='ไม่ระบุ' && months.indexOf(_k)<0) months.push(_k); });
   /* sort ตาม M.X prefix */
-  months.sort(function(a,b){
-    var na=parseInt((a.match(/M\.(\d+)/)||[0,999])[1]);
-    var nb=parseInt((b.match(/M\.(\d+)/)||[0,999])[1]);
-    return na-nb;
-  });
+  function _mnN(s){ var mm=(''+s).match(/M\.?(\d+)/); return mm?parseInt(mm[1]):999; }
+  function _yrN(s){ var yy=(''+s).match(/-(\d{2})$/); return yy?parseInt(yy[1]):0; }
+  months.sort(function(a,b){ return (_yrN(a)-_yrN(b)) || (_mnN(a)-_mnN(b)); });
   sel.innerHTML = '<option value="">ทุกเดือน</option>' +
-    months.map(function(m){ return '<option'+(m===cur?' selected':'')+'>'+m+'</option>'; }).join('');
+    months.map(function(m){ return '<option value="'+esc(m)+'"'+(m===cur?' selected':'')+'>'+esc(_lblMY(m))+'</option>'; }).join('');
 }
 
 function applyFilters(keepPage){
@@ -8168,10 +8166,11 @@ function applyFilters(keepPage){
   var vd=(document.getElementById('tvendor')||{value:''}).value;
   var pd=(document.getElementById('tpod')||{value:''}).value;
   filtered=DATA.filter(function(x){
+    if(!_inTrkYr(x))return false;
     if(bm&&brandGroupMain(getDisplayBrand(x))!==bm)return false;
     if(b&&x.brand!==b)return false;
     if(st&&(x.status||'').trim()!==st.trim())return false;
-    if(mo&&x.month!==mo)return false;
+    if(mo&&_myKeyTrk(x)!==mo)return false;
     if(uu&&x.addedBy!==uu)return false;
     if(ty&&(x.mfgType||'')!==ty)return false;
     if(vd&&(x.vendor||'').trim()!==vd.trim())return false;
@@ -9383,11 +9382,12 @@ function renderTable(){
       '<td style="text-align:center;font-size:11px;font-family:ui-monospace,monospace;color:var(--text2);padding:6px">'+(function(){
         var m = getDisplayMonth(x);
         if(!m) return '<span style="color:var(--text3)">—</span>';
+        var mL = (typeof fmtMY==='function') ? fmtMY(m, getPlanYear(x)) : m;
         var orig = x.originalMonth ? (normalizeMonth(x.originalMonth)||x.originalMonth) : null;
         var slipCount = x.slipCount || 0;
         /* ถ้าไม่มี slip → badge ปกติ */
         if(!slipCount || !orig || orig===m){
-          return '<span style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;border-radius:4px;padding:2px 6px;font-weight:600">'+m+'</span>';
+          return '<span style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;border-radius:4px;padding:2px 6px;font-weight:600">'+mL+'</span>';
         }
         /* มี slip → แสดง history แบบ chain */
         var chain = [orig];
@@ -9810,7 +9810,7 @@ document.getElementById('track-export-btn').onclick=function(){
       x.color||'',
       getDisplayMfgType(x)||'',
       getDisplayBrand(x)||'',
-      getDisplayMonth(x)||'',
+      (function(){ var _m=getDisplayMonth(x); return _m?((typeof fmtMY==='function')?fmtMY(_m,getPlanYear(x)):_m):''; })(),
       (function(){ var rms=getReceiveMonths(x); return rms.length ? rms.map(function(r){return r.month;}).join(', ') : ''; })(),
       x.total||0,
       actual===null ? '' : actual,

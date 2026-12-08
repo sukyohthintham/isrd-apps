@@ -366,7 +366,7 @@ body.hide-cost .costcol{display:none!important}
    - v= ไม่ตรงปัจจุบัน → replace เป็นปัจจุบัน (ดึงไฟล์ใหม่จาก cache)
    APP_VERSION ของจริงประกาศด้านล่าง แต่ฝังเลขไว้ตรงนี้ให้ตรงกันตอน build */
 (function(){
-  var CUR = '20261204e'; /* << sync กับ APP_VERSION ทุกครั้งที่ deploy */
+  var CUR = '20261204f'; /* << sync กับ APP_VERSION ทุกครั้งที่ deploy */
   var m = location.search.match(/[?&]v=([^&]*)/);
   var cur = m ? m[1] : null;
   if(cur !== CUR){
@@ -2387,7 +2387,7 @@ var FB_PATH = 'isrd2026';
    2. เช็ค Firebase /_app_version ตอนเปิดเว็บ + real-time
    3. ถ้า remote > local → แสดง banner + auto reload ใน 5 วินาที
    ────────────────────────────────────────────────────────── */
-var APP_VERSION = '20261204e';
+var APP_VERSION = '20261204f';
 window.APP_VERSION = APP_VERSION;
 console.log('[App] version:', APP_VERSION);
 
@@ -8275,6 +8275,7 @@ function renderTrackSummary(){
   /* byReceiveMonth_PlanMonth: { "M5": { "M3":qty, "M4":qty, "M5":qty } }
      แสดงว่า "เดือนที่รับ M5" ของจริงไหลมาจาก PO ที่ Plan ไว้เดือนไหน */
   var byReceivePlan = {};
+  var bySupInbound = {}; /* ⭐ v204f: ภาระเข้าคลัง แยก Supplier CN/TH/OTHER (rm → {CN,TH,OTHER,_b:{CN,TH,OTHER}}) */
   (typeof IB_DATA !== 'undefined' ? IB_DATA : []).forEach(function(ib){
     if(!ib || !ib.model) return;
     if(!_inTrkYrIb(ib)) return; /* กรองปีที่เลือก */
@@ -8313,6 +8314,13 @@ function renderTrackSummary(){
     var bKey = _trackBrandGrouped ? brandGroupMain(b) : b;
     if(!byReceivePlan[rm][planMonth]._brands[bKey]) byReceivePlan[rm][planMonth]._brands[bKey] = 0;
     byReceivePlan[rm][planMonth]._brands[bKey] += actual;
+    /* ⭐ v204f: แยก Supplier — mfgType ดึงจาก tracking ที่ match (ib ไม่มี mfgType) · ไม่ match=OTHER */
+    var _ibMt = matched ? getDisplayMfgType(matched) : '';
+    var _ibSup = (_ibMt==='TH')?'TH':((_ibMt==='CN')?'CN':'OTHER');
+    if(!bySupInbound[rm]) bySupInbound[rm] = {CN:0,TH:0,OTHER:0,_b:{CN:{},TH:{},OTHER:{}}};
+    bySupInbound[rm][_ibSup] += actual;
+    if(!bySupInbound[rm]._b[_ibSup][bKey]) bySupInbound[rm]._b[_ibSup][bKey] = 0;
+    bySupInbound[rm]._b[_ibSup][bKey] += actual;
   });
 
   /* sort M1 → M12 */
@@ -8706,23 +8714,49 @@ function renderTrackSummary(){
         '<div style="font-weight:700;color:#8b5cf6;font-size:15px;margin-bottom:10px">📦 ภาระเข้าคลัง '+esc(_trackSummaryMonth)+' <span style="font-size:12px;color:var(--text3);font-weight:400">(เข้าคลังเดือนนี้ · แยกตาม Plan เดือนไหน)</span></div>'+
         '<div style="font-size:11px;color:var(--text3);font-weight:700;text-transform:uppercase;margin-bottom:2px">รับเข้าคลังจริงทั้งหมด</div>'+
         '<div style="font-size:34px;font-weight:800;color:var(--text);font-family:ui-monospace,monospace;line-height:1;margin-bottom:12px">'+totalIn.toLocaleString()+'</div>'+
+        /* ⭐ v204f: บล็อกสรุป Supplier จีน/ไทย + % ใต้ยอดรวม */
+        (function(){ var sg=bySupInbound[_trackSummaryMonth]; if(!sg) return ''; var cn=sg.CN||0, th=sg.TH||0; var pc=function(x){return totalIn>0?Math.round(x/totalIn*100):0;}; return '<div style="background:var(--bg2,#f8fafc);border-radius:8px;padding:9px 12px;margin-bottom:12px;display:flex;gap:22px">'+
+            '<div><div style="font-size:11px;font-weight:700;color:#b91c1c">🇨🇳 จีน</div><div style="font-size:19px;font-family:ui-monospace,monospace;font-weight:800;color:#b91c1c;line-height:1.15">'+cn.toLocaleString()+' <span style="font-size:12px;color:var(--text3)">('+pc(cn)+'%)</span></div></div>'+
+            '<div><div style="font-size:11px;font-weight:700;color:#1e40af">🇹🇭 ไทย</div><div style="font-size:19px;font-family:ui-monospace,monospace;font-weight:800;color:#1e40af;line-height:1.15">'+th.toLocaleString()+' <span style="font-size:12px;color:var(--text3)">('+pc(th)+'%)</span></div></div>'+
+          '</div>'; })()+
         '<div style="font-size:11px;color:var(--text3);font-weight:700;text-transform:uppercase;margin-bottom:4px;padding-bottom:3px;border-bottom:2px solid var(--border)">แยกตามแผนต้นทาง</div>'+
         rows+
-        '<div style="font-size:11px;color:var(--text3);font-weight:700;text-transform:uppercase;margin:12px 0 4px;padding-bottom:3px;border-bottom:2px solid var(--border)">แยกตาม Brand / Category</div>'+
+        '<div style="font-size:11px;color:var(--text3);font-weight:700;text-transform:uppercase;margin:12px 0 4px;padding-bottom:3px;border-bottom:2px solid var(--border)">แยกตาม Brand / Category — ตาม Supplier</div>'+
       (function(){
-        var ba={}; pKeys.forEach(function(pm){ var bs=rmData[pm]._brands||{}; Object.keys(bs).forEach(function(bk){ ba[bk]=(ba[bk]||0)+bs[bk]; }); });
-        var bk2=Object.keys(ba).sort(function(a,b){return ba[b]-ba[a];});
-        if(!bk2.length) return '';
-        return bk2.map(function(bk){
-          var q=ba[bk], pc=totalIn>0?Math.round(q/totalIn*100):0;
+        var sg=bySupInbound[_trackSummaryMonth];
+        var rmEscB=_trackSummaryMonth.replace(/'/g,"\\'");
+        function brow(bk,q){
+          var pc=totalIn>0?Math.round(q/totalIn*100):0;
           var dot=(typeof bchipColor==='function')?bchipColor(bk):'#8b5cf6';
-          return '<div onclick="window._openDrillModal(\''+_trackSummaryMonth.replace(/'/g,"\\'")+'\',\'\',\''+String(bk).replace(/'/g,"\\'")+'\')" style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer;border-radius:5px;transition:background .12s" onmouseover="this.style.background=\'var(--bg2,#f8fafc)\'" onmouseout="this.style.background=\'transparent\'" title="คลิกดู raw data ของกลุ่มนี้ (ทุก Plan เดือน)">'+
+          return '<div onclick="window._openDrillModal(\''+rmEscB+'\',\'\',\''+String(bk).replace(/'/g,"\\'")+'\')" style="display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--border);cursor:pointer;border-radius:5px;transition:background .12s" onmouseover="this.style.background=\'var(--bg2,#f8fafc)\'" onmouseout="this.style.background=\'transparent\'" title="คลิกดู raw data">'+
             '<span style="width:9px;height:9px;border-radius:50%;background:'+dot+';flex-shrink:0"></span>'+
             '<span style="font-size:14px;color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(bk)+'</span>'+
             '<span style="font-size:15px;font-family:ui-monospace,monospace;color:var(--text);font-weight:700">'+q.toLocaleString()+'</span>'+
             '<span style="font-size:13px;font-family:ui-monospace,monospace;color:var(--text3);min-width:38px;text-align:right">'+pc+'%</span>'+
           '</div>';
-        }).join('');
+        }
+        function grp(sup,label,hdBg,hdBd,hdCol){
+          if(!sg) return '';
+          var bs=sg._b[sup]||{}; var keys=Object.keys(bs).sort(function(a,b){return bs[b]-bs[a];});
+          if(!keys.length) return '';
+          var gtot=sg[sup]||0; var gpc=totalIn>0?Math.round(gtot/totalIn*100):0;
+          var hd='<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:7px;font-weight:800;font-size:13px;margin:10px 0 2px;background:'+hdBg+';color:'+hdCol+';border:1px solid '+hdBd+'"><span>'+label+'</span><span style="font-size:12px;font-family:ui-monospace,monospace">'+gtot.toLocaleString()+' · '+gpc+'%</span></div>';
+          var rows=keys.map(function(bk){return brow(bk,bs[bk]);}).join('');
+          var subLbl=(sup==='CN')?'รวมจีน':((sup==='TH')?'รวมไทย':'รวมไม่ระบุ');
+          var sub='<div style="display:flex;align-items:center;gap:8px;padding:6px 4px;border-top:1px solid var(--border);background:var(--bg2,#f8fafc);border-radius:0 0 6px 6px;font-weight:800"><span style="flex:1;font-size:13px">'+subLbl+'</span><span style="font-size:15px;font-family:ui-monospace,monospace">'+gtot.toLocaleString()+'</span><span style="font-size:13px;font-family:ui-monospace,monospace;color:var(--text3);min-width:38px;text-align:right">'+gpc+'%</span></div>';
+          return hd+rows+sub;
+        }
+        if(sg){
+          var g=grp('CN','🇨🇳 Supplier จีน','#fef2f2','#fecaca','#b91c1c')+grp('TH','🇹🇭 Supplier ไทย','#eff6ff','#bfdbfe','#1e40af')+grp('OTHER','❓ ไม่ระบุ Supplier','#f8fafc','#e2e8f0','#64748b');
+          if(!g) return '';
+          var grand='<div style="display:flex;align-items:center;gap:8px;padding:9px 4px;border-top:2px solid var(--text3);margin-top:8px;font-weight:800"><span style="flex:1;font-size:14px">รวมทั้งหมด</span><span style="font-size:15px;font-family:ui-monospace,monospace">'+totalIn.toLocaleString()+'</span><span style="font-size:13px;font-family:ui-monospace,monospace;color:var(--text3);min-width:38px;text-align:right">100%</span></div>';
+          return g+grand;
+        }
+        /* fallback: ไม่มีข้อมูล supplier → ลิสต์แบนเดิม */
+        var ba={}; pKeys.forEach(function(pm){ var bs=rmData[pm]._brands||{}; Object.keys(bs).forEach(function(bk){ ba[bk]=(ba[bk]||0)+bs[bk]; }); });
+        var bk2=Object.keys(ba).sort(function(a,b){return ba[b]-ba[a];});
+        if(!bk2.length) return '';
+        return bk2.map(function(bk){return brow(bk,ba[bk]);}).join('');
       })()+
       '<div style="font-size:12px;color:var(--text3);margin-top:8px;font-style:italic">💡 คลิกแต่ละแถวดู raw data ได้</div>'+
       '</div>';

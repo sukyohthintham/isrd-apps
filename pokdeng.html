@@ -124,11 +124,11 @@
     <div class="card-ui">
       <label class="lb">ชื่อผู้เล่น</label>
       <input class="in" id="pname" maxlength="12" placeholder="ใส่ชื่อของคุณ">
-      <label class="lb">ชิปเริ่มต้น</label>
+      <label class="lb">ชิปเริ่มต้น (เฉพาะตอนสร้างห้อง · ทุกคนจะได้เท่ากัน)</label>
       <input class="in" id="pchips" type="number" value="1000" inputmode="numeric">
       <button class="btn" id="btnCreate">🎩 สร้างห้อง (เป็นเจ้ามือ)</button>
       <div class="muted">— หรือ —</div>
-      <label class="lb">เข้าห้องด้วยรหัส</label>
+      <label class="lb">เข้าห้องด้วยรหัส (ชิปล็อคเท่าที่เจ้ามือตั้ง)</label>
       <input class="in code" id="joinCode" maxlength="4" inputmode="numeric" placeholder="----">
       <button class="btn sec" id="btnJoin">🚪 เข้าห้อง</button>
       <div class="help" style="margin-top:14px">
@@ -257,7 +257,7 @@
     if(!setupMe()) return;
     roomCode=String(Math.floor(1000+Math.random()*9000)); me.isHost=true;
     roomRef=db.ref('pokdeng/rooms/'+roomCode);
-    var init={ meta:{owner:me.id, dealer:me.id, phase:'lobby', round:0, stake:100, createdAt:Date.now()}, players:{} };
+    var init={ meta:{owner:me.id, dealer:me.id, phase:'lobby', round:0, stake:100, startChips:me.chips, createdAt:Date.now()}, players:{} };
     init.players[me.id]={name:me.name, chips:me.chips, bet:0, isHost:true, joined:Date.now()};
     roomRef.set(init).then(enterRoom).catch(function(e){toast('สร้างห้องไม่ได้: '+e.message);});
   });
@@ -268,6 +268,9 @@
       if(!snap.exists()){toast('ไม่พบห้องนี้');return;}
       var s=snap.val();
       if(s.meta.phase!=='lobby' && !(s.players&&s.players[me.id])){toast('ห้องเริ่มเล่นแล้ว รอรอบใหม่หรือให้เจ้ามือเปิดรับ');}
+      // ชิปล็อคเท่าที่เจ้ามือตั้ง (คนที่อยู่แล้วคงชิปเดิมไว้)
+      var existing=s.players&&s.players[me.id];
+      me.chips = existing ? existing.chips : (s.meta.startChips || 1000);
       roomCode=c; roomRef=db.ref('pokdeng/rooms/'+c);
       roomRef.child('players/'+me.id).update({name:me.name, chips:me.chips, bet:0, isHost:false, joined:Date.now()}).then(enterRoom);
     });

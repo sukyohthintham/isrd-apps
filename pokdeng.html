@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ป็อกเด้งออนไลน์</title>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{ --felt:#0b6b3a; --felt2:#074d29; --gold:#e8c86a; --gold2:#f6e4a8; --ink:#fff; --dim:#bfe3cd;
+    --red:#e23b3b; --chip:#1b2b20; --line:rgba(232,200,106,.35); }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; min-height:100dvh; font-family:'Prompt',sans-serif; color:var(--ink);}
+  body{background:radial-gradient(ellipse at 50% 15%, #0f8a4b 0%, var(--felt) 45%, var(--felt2) 100%); background-attachment:fixed;}
+  .wrap{max-width:560px; margin:0 auto; padding:14px 12px 46px;}
+  .brand{text-align:center; padding:6px 0 2px;}
+  .brand h1{margin:0; font-size:24px; font-weight:700; letter-spacing:1px; color:var(--gold2); text-shadow:0 2px 10px rgba(0,0,0,.4);}
+  .brand .s{font-size:11px; color:var(--dim); letter-spacing:2px;}
+  .card-ui{background:rgba(7,50,33,.75); border:1.5px solid var(--line); border-radius:18px; padding:18px 16px; margin-top:14px;
+    box-shadow:0 10px 30px rgba(0,0,0,.35);}
+  .btn{display:block; width:100%; font-family:inherit; font-size:16px; font-weight:600; letter-spacing:.5px; padding:14px;
+    border-radius:13px; border:none; cursor:pointer; color:#0a3a20; background:linear-gradient(160deg,var(--gold2),#c9a24a);
+    box-shadow:0 5px 16px rgba(0,0,0,.3); transition:.1s; margin-top:9px;}
+  .btn:active{transform:translateY(2px);}
+  .btn.sec{background:rgba(255,255,255,.12); color:#fff; border:1px solid var(--line);}
+  .btn.red{background:linear-gradient(160deg,#ff6b6b,#d13030); color:#fff;}
+  .btn[disabled]{opacity:.45; pointer-events:none;}
+  label.lb{font-size:12px; color:var(--gold2); display:block; margin:10px 0 4px;}
+  input.in{width:100%; font-family:inherit; font-size:16px; padding:12px; border-radius:11px; border:1px solid var(--line);
+    background:rgba(0,0,0,.25); color:#fff; outline:none;}
+  input.code{text-align:center; letter-spacing:8px; font-size:26px; font-weight:700;}
+  .row{display:flex; gap:9px;} .row>*{flex:1;}
+  .hide{display:none!important;}
+  .muted{font-size:11px; color:var(--dim); text-align:center; margin-top:8px; line-height:1.6;}
+  /* roomhead */
+  .roomhead{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 4px 0;}
+  .roomcode{font-size:13px; color:var(--dim);}
+  .roomcode b{font-size:20px; color:var(--gold2); letter-spacing:4px; font-weight:700;}
+  .phase{font-size:11px; padding:4px 11px; border-radius:20px; background:rgba(232,200,106,.15); color:var(--gold2); border:1px solid var(--line);}
+  /* ===== โต๊ะวงรี ===== */
+  .felt{position:relative; width:100%; max-width:440px; margin:12px auto 0;
+    height:clamp(440px,74vh,560px);
+    border-radius:48% / 33%;
+    background:radial-gradient(ellipse at 50% 42%, #12b062 0%, #0c8a49 44%, #06642e 100%);
+    border:9px solid #5a3a1c; box-shadow:inset 0 0 44px rgba(0,0,0,.5), 0 14px 32px rgba(0,0,0,.45);}
+  .felt::before{content:''; position:absolute; inset:15px; border-radius:46%/31%; border:2px solid rgba(232,200,106,.28); pointer-events:none;}
+  .pot{position:absolute; left:50%; top:47%; transform:translate(-50%,-50%); text-align:center; z-index:1; pointer-events:none;}
+  .pot .potlabel{font-size:10px; color:var(--dim); letter-spacing:2px;}
+  .pot .potval{font-size:23px; font-weight:700; color:var(--gold2); text-shadow:0 2px 8px rgba(0,0,0,.55); margin:1px 0;}
+  /* seat */
+  .pseat{position:absolute; width:90px; transform:translate(-50%,-50%); text-align:center; z-index:2; transition:.2s;}
+  .pseat .av{width:44px; height:44px; border-radius:50%; margin:0 auto; font-size:20px;
+    background:linear-gradient(160deg,#1e3b2a,#0c2317); border:2px solid rgba(255,255,255,.22);
+    display:flex; align-items:center; justify-content:center;}
+  .pseat.dealer .av{border-color:var(--gold); box-shadow:0 0 13px rgba(232,200,106,.55);}
+  .pseat.me .av{border-color:var(--gold);}
+  .pseat.win .av{border-color:#7ef2b0; box-shadow:0 0 14px rgba(126,242,176,.6);}
+  .pseat.lose{opacity:.72;}
+  .pseat .pn{font-size:11px; font-weight:600; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .pseat .pc{font-size:10px; color:var(--gold2);}
+  .pseat .pb{font-size:9px; color:#fff; background:rgba(0,0,0,.45); border-radius:10px; padding:1px 7px; display:inline-block; margin-top:2px;}
+  .mini{display:flex; justify-content:center; gap:3px; margin-top:4px; min-height:36px;}
+  .mcard{width:25px; height:36px; border-radius:4px; background:#fff; color:#222; font-weight:700; font-size:12px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; box-shadow:0 1px 4px rgba(0,0,0,.45);}
+  .mcard.red{color:#e23b3b;}
+  .mcard.back{background:repeating-linear-gradient(45deg,#1b4a8f 0 4px,#12356b 4px 8px); color:transparent;}
+  .mcard .su{font-size:10px;}
+  .pev{font-size:9px; color:var(--gold2); margin-top:2px; min-height:12px;}
+  .prs{font-size:11px; font-weight:700; margin-top:1px;}
+  .prs.w{color:#7ef2b0;} .prs.l{color:#ff9f9f;}
+  .status{font-size:12px; text-align:center; color:var(--dim); margin-top:30px; line-height:1.5; padding:0 6px; min-height:20px;}
+  /* action bar */
+  .actbar{position:sticky; bottom:0; margin-top:12px; background:rgba(7,50,33,.95); border:1.5px solid var(--line);
+    border-radius:16px; padding:12px; box-shadow:0 -4px 20px rgba(0,0,0,.3);}
+  .betrow{display:flex; gap:7px; flex-wrap:wrap; justify-content:center; margin-bottom:9px;}
+  .chipbtn{font-family:inherit; font-size:13px; font-weight:700; width:48px; height:48px; border-radius:50%; cursor:pointer;
+    border:2px dashed rgba(255,255,255,.5); background:radial-gradient(circle at 50% 35%,#15a05a,#0a6b38); color:#fff;}
+  .chipbtn.c50{background:radial-gradient(circle at 50% 35%,#3b82f6,#1e4fa8);}
+  .chipbtn.c100{background:radial-gradient(circle at 50% 35%,#e23b3b,#9e1f1f);}
+  .chipbtn.c500{background:radial-gradient(circle at 50% 35%,#8b5cf6,#5b2ca8);}
+  .betnow{text-align:center; font-size:13px; color:var(--gold2); margin-bottom:6px;}
+  .toast{position:fixed; left:50%; top:16px; transform:translateX(-50%); background:rgba(0,0,0,.85); color:#fff;
+    border:1px solid var(--gold); border-radius:12px; padding:10px 18px; font-size:13px; z-index:50; display:none; text-align:center; max-width:90%;}
+  .conn{position:fixed; top:10px; right:10px; font-size:10px; color:var(--dim); background:rgba(0,0,0,.4); padding:3px 9px; border-radius:12px;}
+  .help{font-size:11px; color:var(--dim); line-height:1.7; margin-top:4px;}
+  .help b{color:var(--gold2);}
+</style>
+</head>
+<body>
+<div class="conn" id="conn">● กำลังเชื่อม...</div>
+<div class="toast" id="toast"></div>
+<div class="wrap">
+  <div class="brand"><h1>🃏 ป็อกเด้งออนไลน์</h1><div class="s">เล่นกับเพื่อน · คนละมือถือ · เรียลไทม์</div></div>
+
+  <!-- LOBBY -->
+  <div id="lobby">
+    <div class="card-ui">
+      <label class="lb">ชื่อผู้เล่น</label>
+      <input class="in" id="pname" maxlength="12" placeholder="ใส่ชื่อของคุณ">
+      <label class="lb">ชิปเริ่มต้น</label>
+      <input class="in" id="pchips" type="number" value="1000" inputmode="numeric">
+      <button class="btn" id="btnCreate">🎩 สร้างห้อง (เป็นเจ้ามือ)</button>
+      <div class="muted">— หรือ —</div>
+      <label class="lb">เข้าห้องด้วยรหัส</label>
+      <input class="in code" id="joinCode" maxlength="4" inputmode="numeric" placeholder="----">
+      <button class="btn sec" id="btnJoin">🚪 เข้าห้อง</button>
+      <div class="help" style="margin-top:14px">
+        <b>วิธีเล่น:</b> เจ้ามือกด "สร้างห้อง" ได้รหัส 4 หลัก → บอกเพื่อน → เพื่อนใส่รหัสเข้าห้อง<br>
+        เจ้ามือคุมเกม (แจกไพ่/เปิดไพ่) · ทุกคนวางเดิมพันแล้วลุ้นแต้มสู้เจ้ามือ
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLE -->
+  <div id="table" class="hide">
+    <div class="roomhead">
+      <div class="roomcode">ห้อง <b id="rcode">----</b></div>
+      <div class="phase" id="rphase">รอผู้เล่น</div>
+    </div>
+    <div id="ownerBar" class="hide" style="margin-top:9px;text-align:center;background:rgba(232,200,106,.1);border:1px solid var(--line);border-radius:12px;padding:8px 10px">
+      <span style="font-size:12px;color:var(--gold2)">👑 เลือกเจ้ามือ:</span>
+      <select id="dealerSel" class="in" style="width:auto;display:inline-block;margin-left:6px;padding:7px 10px;font-size:14px;font-weight:600"></select>
+    </div>
+    <div class="felt" id="felt"></div>
+    <div class="status" id="rstatus"></div>
+
+    <!-- host controls -->
+    <div class="actbar" id="hostBar">
+      <button class="btn" id="btnStart">▶️ เริ่มรอบ (เปิดรับเดิมพัน)</button>
+      <button class="btn" id="btnDeal">🎴 แจกไพ่</button>
+      <button class="btn" id="btnReveal">👁️ เปิดไพ่ · เคลียร์เงิน</button>
+      <button class="btn sec" id="btnNext">🔄 รอบใหม่</button>
+      <button class="btn sec" id="btnLeaveH">ออกจากห้อง</button>
+    </div>
+
+    <!-- player bet bar -->
+    <div class="actbar hide" id="betBar">
+      <div class="betnow">เดิมพันของคุณ: <b id="myBet">0</b> · ชิปเหลือ <span id="myChips">0</span></div>
+      <input class="in" id="betInput" type="number" inputmode="numeric" placeholder="พิมพ์จำนวนเดิมพันเอง" style="margin-bottom:9px;text-align:center;font-size:19px;font-weight:700">
+      <div class="betrow">
+        <button class="chipbtn" data-v="10">+10</button>
+        <button class="chipbtn c50" data-v="50">+50</button>
+        <button class="chipbtn c100" data-v="100">+100</button>
+        <button class="chipbtn c500" data-v="500">+500</button>
+        <button class="chipbtn" data-v="-1" style="border-style:solid;background:#555">ล้าง</button>
+      </div>
+      <button class="btn" id="btnBetOk">✅ ยืนยันเดิมพัน</button>
+    </div>
+
+    <!-- player draw bar -->
+    <div class="actbar hide" id="drawBar">
+      <div class="betnow" id="drawHint">ไพ่ของคุณ — จะจั่วเพิ่มไหม?</div>
+      <div class="row">
+        <button class="btn" id="btnHit">🃏 จั่วเพิ่ม</button>
+        <button class="btn sec" id="btnStay">✋ อยู่</button>
+      </div>
+      <button class="btn sec" id="btnLeaveP" style="margin-top:9px">ออกจากห้อง</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  var FB={ apiKey:"AIzaSyApHXH3htRZg2LU1W-4Rk4MK1GPKed3YUw", authDomain:"leave-system-ac0c6.firebaseapp.com",
+    databaseURL:"https://leave-system-ac0c6-default-rtdb.asia-southeast1.firebasedatabase.app", projectId:"leave-system-ac0c6" };
+  var db=null;
+  try{ firebase.initializeApp(FB); db=firebase.database();
+    db.ref('.info/connected').on('value',function(s){ $('conn').innerHTML=s.val()?'● ออนไลน์':'● ออฟไลน์'; $('conn').style.color=s.val()?'#7ef2b0':'#ff9f9f'; });
+  }catch(e){ $('conn').textContent='เชื่อม Firebase ไม่ได้'; }
+
+  var SUITS={s:['♠','#222'],h:['♥','#e23b3b'],d:['♦','#e23b3b'],c:['♣','#222']};
+  var RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  var me={id:'p'+Date.now().toString(36)+Math.floor(Math.random()*999), name:'', isHost:false};
+  var roomCode=null, roomRef=null, state=null;
+
+  function toast(m){ var t=$('toast'); t.innerHTML=m; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){t.style.display='none';},2200); }
+
+  // ---------- ไพ่ ----------
+  function freshDeck(){ var d=[]; for(var s in SUITS) for(var i=0;i<RANKS.length;i++) d.push({r:RANKS[i],s:s});
+    for(var k=d.length-1;k>0;k--){ var j=Math.floor(Math.random()*(k+1)); var t=d[k]; d[k]=d[j]; d[j]=t; } return d; }
+  function cardVal(r){ if(r==='A')return 1; if(r==='10'||r==='J'||r==='Q'||r==='K')return 0; return +r; }
+  function evalHand(cards){
+    if(!cards||!cards.length) return {cat:0,score:0,mult:1,label:''};
+    var n=cards.length, pts=cards.reduce(function(a,c){return a+cardVal(c.r);},0)%10;
+    var suits=cards.map(function(c){return c.s;}), ranks=cards.map(function(c){return c.r;});
+    var sameSuit=suits.every(function(s){return s===suits[0];});
+    if(n===2){
+      var pair=ranks[0]===ranks[1], deng=(sameSuit||pair)?2:1;
+      if(pts>=8) return {cat:6,score:pts,mult:deng,label:'ป็อก '+pts+(deng>1?' เด้ง':'')};
+      return {cat:3,score:pts,mult:deng,label:'แต้ม '+pts+(deng>1?' · เด้ง':'')};
+    }
+    var tong=ranks[0]===ranks[1]&&ranks[1]===ranks[2];
+    if(tong) return {cat:5,score:pts,mult:5,label:'ตอง '+ranks[0]+' (×5)'};
+    var order=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+    var idx=ranks.map(function(r){return order.indexOf(r);}).sort(function(a,b){return a-b;});
+    var straight=(idx[1]===idx[0]+1&&idx[2]===idx[1]+1);
+    var allFace=ranks.every(function(r){return r==='J'||r==='Q'||r==='K';});
+    if(straight) return {cat:4,score:pts,mult:3,label:'เรียง (×3)'};
+    if(allFace) return {cat:4,score:pts,mult:3,label:'เซียน JQK (×3)'};
+    var deng=sameSuit?3:1;
+    return {cat:3,score:pts,mult:deng,label:'แต้ม '+pts+(deng>1?' · 3 เด้ง':'')};
+  }
+  function compare(p,d){ if(p.cat!==d.cat) return p.cat>d.cat?1:-1; if(p.score!==d.score) return p.score>d.score?1:-1; return -1; }
+
+  // ---------- LOBBY ----------
+  $('pname').value=localStorage.getItem('pd_name')||'';
+  $('btnCreate').addEventListener('click',function(){
+    if(!setupMe()) return;
+    roomCode=String(Math.floor(1000+Math.random()*9000)); me.isHost=true;
+    roomRef=db.ref('pokdeng/rooms/'+roomCode);
+    var init={ meta:{owner:me.id, dealer:me.id, phase:'lobby', round:0, createdAt:Date.now()}, players:{} };
+    init.players[me.id]={name:me.name, chips:me.chips, bet:0, isHost:true, joined:Date.now()};
+    roomRef.set(init).then(enterRoom).catch(function(e){toast('สร้างห้องไม่ได้: '+e.message);});
+  });
+  $('btnJoin').addEventListener('click',function(){
+    if(!setupMe()) return;
+    var c=$('joinCode').value.trim(); if(c.length!==4){toast('ใส่รหัส 4 หลัก');return;}
+    db.ref('pokdeng/rooms/'+c).get().then(function(snap){
+      if(!snap.exists()){toast('ไม่พบห้องนี้');return;}
+      var s=snap.val();
+      if(s.meta.phase!=='lobby' && !(s.players&&s.players[me.id])){toast('ห้องเริ่มเล่นแล้ว รอรอบใหม่หรือให้เจ้ามือเปิดรับ');}
+      roomCode=c; roomRef=db.ref('pokdeng/rooms/'+c);
+      roomRef.child('players/'+me.id).update({name:me.name, chips:me.chips, bet:0, isHost:false, joined:Date.now()}).then(enterRoom);
+    });
+  });
+  function setupMe(){ var n=$('pname').value.trim(); if(!n){toast('ใส่ชื่อก่อน');return false;}
+    me.name=n; me.chips=Math.max(100, parseInt($('pchips').value)||1000); localStorage.setItem('pd_name',n); return true; }
+
+  function enterRoom(){
+    $('lobby').classList.add('hide'); $('table').classList.remove('hide'); $('rcode').textContent=roomCode;
+    roomRef.on('value',function(snap){ state=snap.val(); render(); });
+    roomRef.child('players/'+me.id).onDisconnect().remove();
+  }
+
+  // ---------- RENDER ----------
+  var PHASE_TH={lobby:'รอผู้เล่น',betting:'วางเดิมพัน',playing:'จั่วไพ่',reveal:'เปิดไพ่',settle:'จบรอบ'};
+  // ตำแหน่งที่นั่งรอบโต๊ะ (เจ้ามือบนสุด, เราล่างสุด, ที่เหลือล้อมรอบ)  [left%, top%]
+  var SLOTS=[[8,50],[92,50],[18,24],[82,24],[18,76],[82,76],[50,30],[50,68]];
+  function render(){
+    if(!state){ toast('ห้องถูกปิดแล้ว'); location.reload(); return; }
+    var ph=state.meta.phase, players=state.players||{};
+    var pids=Object.keys(players).sort(function(a,b){return (players[a].joined||0)-(players[b].joined||0);});
+    $('rphase').textContent=PHASE_TH[ph]||ph;
+    var ownerId=state.meta.owner||state.meta.host, dealerId=state.meta.dealer||state.meta.host;
+    if(!players[dealerId]) dealerId=ownerId; // เจ้ามือหลุดห้อง → กลับมาที่เจ้าของห้อง
+    var amOwner=(me.id===ownerId), amDealer=(me.id===dealerId);
+    var reveal=(ph==='reveal'||ph==='settle');
+
+    // กองเดิมพันกลางโต๊ะ
+    var pot=0; pids.forEach(function(p){ if(p!==dealerId) pot+=(players[p].bet||0); });
+    var html='<div class="pot"><div class="potlabel">กองเดิมพัน</div><div class="potval">🪙 '+pot.toLocaleString()+'</div><div class="potlabel">รอบ '+(state.meta.round||0)+'</div></div>';
+
+    // เจ้ามือบนสุด
+    html+=seatHtml(dealerId, players[dealerId], true, ph, reveal, 50, 12);
+    // เราล่างสุด (ถ้าเราไม่ใช่เจ้ามือ)
+    if(!amDealer && players[me.id]) html+=seatHtml(me.id, players[me.id], false, ph, reveal, 50, 87);
+    // ที่เหลือล้อมรอบ
+    var others=pids.filter(function(p){return p!==dealerId && p!==me.id;});
+    others.forEach(function(p,i){ var s=SLOTS[i%SLOTS.length]; html+=seatHtml(p, players[p], false, ph, reveal, s[0], s[1]); });
+    $('felt').innerHTML=html;
+
+    // แถบเลือกเจ้ามือ (เฉพาะเจ้าของห้อง ตอนรอ/จบรอบ)
+    var pickable=amOwner && (ph==='lobby'||ph==='settle') && pids.length>1;
+    $('ownerBar').classList.toggle('hide',!pickable);
+    if(pickable){
+      var sig=pids.map(function(p){return p+':'+players[p].name;}).join('|');
+      if($('dealerSel')._sig!==sig){ $('dealerSel')._sig=sig;
+        $('dealerSel').innerHTML=pids.map(function(p){return '<option value="'+p+'">'+esc(players[p].name)+(p===ownerId?' (คุณ)':'')+'</option>';}).join(''); }
+      $('dealerSel').value=dealerId;
+    }
+
+    // สถานะ
+    var n=pids.length, dName=players[dealerId]?players[dealerId].name:'เจ้ามือ';
+    if(ph==='lobby') $('rstatus').textContent=amOwner?('ผู้เล่น '+n+' คน · บอกรหัส '+roomCode+' ให้เพื่อน · เลือกเจ้ามือแล้วกด "เริ่มรอบ"'):('รอเริ่มเกม · เจ้ามือ: '+dName);
+    else if(ph==='betting') $('rstatus').textContent='วางเดิมพัน แล้วเจ้ามือ ('+dName+') จะแจกไพ่';
+    else if(ph==='playing') $('rstatus').textContent='เลือกจั่วไพ่เพิ่ม หรืออยู่';
+    else if(ph==='settle'||ph==='reveal') $('rstatus').textContent=state.meta.summary||'เปิดไพ่แล้ว · เจ้ามือกดรอบใหม่';
+    else $('rstatus').textContent='';
+
+    // แถบปุ่ม — เจ้ามือคุมเกม
+    $('hostBar').classList.toggle('hide',!amDealer);
+    $('betBar').classList.add('hide'); $('drawBar').classList.add('hide');
+    if(amDealer){
+      $('btnStart').classList.toggle('hide', !(ph==='lobby'||ph==='settle'));
+      $('btnDeal').classList.toggle('hide', ph!=='betting');
+      $('btnReveal').classList.toggle('hide', ph!=='playing');
+      $('btnNext').classList.toggle('hide', ph!=='reveal'&&ph!=='settle');
+      $('btnLeaveH').textContent=amOwner?'ปิดห้อง':'ออกจากห้อง';
+      if(ph==='playing') maybeAutoReveal(players,pids,dealerId);
+    }
+    if(!amDealer){
+      if(ph==='betting'){
+        if(render._betRound!==state.meta.round){ render._betRound=state.meta.round; pendBet=0; if($('betInput'))$('betInput').value=''; }
+        $('betBar').classList.remove('hide');
+        $('myBet').textContent=pendBet||(players[me.id]?players[me.id].bet||0:0);
+        $('myChips').textContent=players[me.id]?players[me.id].chips:0;
+      }
+      else if(ph==='playing' && players[me.id] && players[me.id].cards && !players[me.id].stayed && !isPok(players[me.id])){ $('drawBar').classList.remove('hide'); $('drawHint').textContent='ไพ่ของคุณ — จะจั่วเพิ่มไหม?'; }
+    }
+    // เจ้ามือจั่วเองในเฟส playing
+    if(amDealer && ph==='playing'){
+      var d=players[dealerId];
+      if(d && d.cards && !d.stayed && !isPok(d)){ $('drawBar').classList.remove('hide'); $('drawHint').textContent='ไพ่เจ้ามือ — จั่วเพิ่มไหม?'; }
+    }
+  }
+  function isPok(p){ if(!p.cards||p.cards.length!==2) return false; var e=evalHand(p.cards); return e.cat===6; }
+  function seatHtml(pid, p, isDealer, ph, reveal, x, y){
+    if(!p) return '';
+    var isMe=(pid===me.id);
+    var cls='pseat'+(isDealer?' dealer':'')+(isMe?' me':'')+(p.result==='win'?' win':'')+(p.result==='lose'?' lose':'');
+    var showCards=isMe||reveal;   // เห็นไพ่ตัวเอง + ตอนเปิดไพ่เห็นทุกคนรวมเจ้ามือ
+    var cardsHtml='';
+    if(p.cards && p.cards.length){
+      p.cards.forEach(function(c){
+        if(showCards){ var su=SUITS[c.s]; var red=(c.s==='h'||c.s==='d')?' red':'';
+          cardsHtml+='<div class="mcard'+red+'"><span>'+c.r+'</span><span class="su">'+su[0]+'</span></div>';
+        } else cardsHtml+='<div class="mcard back">?</div>';
+      });
+    }
+    var ev=''; if(showCards && p.cards && p.cards.length) ev=evalHand(p.cards).label;
+    var rs=''; if(reveal && p.result && !isDealer){ rs='<div class="prs '+(p.result==='win'?'w':'l')+'">'+(p.result==='win'?'ชนะ +':'แพ้ ')+(p.delta||0)+'</div>'; }
+    var betTxt=(ph!=='lobby'&&!isDealer&&p.bet)?'<div class="pb">💵 '+p.bet+'</div>':'';
+    var av=isDealer?'🎩':'🙂';
+    return '<div class="'+cls+'" style="left:'+x+'%;top:'+y+'%">'+
+      '<div class="av">'+av+'</div>'+
+      '<div class="pn">'+esc(p.name)+(isMe?' (คุณ)':'')+(isDealer?' 👑':'')+'</div>'+
+      '<div class="pc">💰 '+(p.chips||0).toLocaleString()+'</div>'+betTxt+
+      '<div class="mini">'+cardsHtml+'</div>'+
+      '<div class="pev">'+ev+'</div>'+rs+'</div>';
+  }
+  function esc(s){ return String(s||'').replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];}); }
+
+  // ---------- HOST actions ----------
+  $('btnStart').addEventListener('click',function(){
+    var players=state.players||{}; var up={'meta/phase':'betting','meta/round':(state.meta.round||0)+1,'meta/summary':null};
+    Object.keys(players).forEach(function(p){ up['players/'+p+'/bet']=0; up['players/'+p+'/cards']=null; up['players/'+p+'/stayed']=null; up['players/'+p+'/wantHit']=null; up['players/'+p+'/result']=null; up['players/'+p+'/delta']=null; });
+    roomRef.update(up);
+  });
+  $('btnDeal').addEventListener('click',function(){
+    var players=state.players||{};
+    var deck=freshDeck(), up={};
+    Object.keys(players).sort().forEach(function(p){
+      var c=[deck.pop(),deck.pop()]; up['players/'+p+'/cards']=c;
+      up['players/'+p+'/stayed']=isPokCards(c);
+    });
+    up['meta/deckLeft']=deck; up['meta/phase']='playing';
+    roomRef.update(up);
+  });
+  function isPokCards(c){ return evalHand(c).cat===6; }
+  $('btnReveal').addEventListener('click',function(){ doReveal(); });
+  function doReveal(){
+    var players=state.players||{}, hostId=state.meta.dealer||state.meta.host;
+    if(!players[hostId]) hostId=state.meta.owner||state.meta.host;
+    var dealer=players[hostId]; if(!dealer||!dealer.cards) return;
+    var de=evalHand(dealer.cards), up={}, summ=[], dealerDelta=0;
+    Object.keys(players).forEach(function(p){
+      if(p===hostId) return; var pl=players[p]; if(!pl.cards){ return; }
+      var pe=evalHand(pl.cards), bet=pl.bet||0, cmp=compare(pe,de);
+      var delta=0;
+      if(cmp>0){ delta = bet*pe.mult; } else { delta = -bet*de.mult; }
+      up['players/'+p+'/result']=cmp>0?'win':'lose';
+      up['players/'+p+'/delta']=delta;
+      up['players/'+p+'/chips']=(pl.chips||0)+delta;
+      dealerDelta-=delta;
+      summ.push(pl.name+(cmp>0?' ชนะ +'+delta:' แพ้ '+delta));
+    });
+    up['players/'+hostId+'/chips']=(dealer.chips||0)+dealerDelta;
+    up['players/'+hostId+'/delta']=dealerDelta;
+    up['meta/phase']='reveal'; up['meta/summary']='เจ้ามือ '+(dealerDelta>=0?'+'+dealerDelta:dealerDelta)+' · '+summ.join(' · ');
+    roomRef.update(up);
+  }
+  $('btnNext').addEventListener('click',function(){ roomRef.update({'meta/phase':'settle'}); setTimeout(function(){ $('btnStart').click(); },100); });
+  $('btnLeaveH').addEventListener('click',leave);
+  $('btnLeaveP').addEventListener('click',leave);
+  $('dealerSel').addEventListener('change',function(){
+    if(me.id!==(state.meta.owner||state.meta.host)) return;
+    var v=this.value, nm=(state.players[v]||{}).name||'';
+    roomRef.update({'meta/dealer':v}); toast('ตั้ง '+nm+' เป็นเจ้ามือ 🎩');
+  });
+  function leave(){ if(me.isHost){ if(confirm('ปิดห้อง? ทุกคนจะออก')) roomRef.remove().then(function(){location.reload();}); }
+    else roomRef.child('players/'+me.id).remove().then(function(){location.reload();}); }
+
+  function maybeAutoReveal(players,pids,hostId){
+    var waiting=pids.filter(function(p){ return !players[p].stayed; });
+    $('btnReveal').textContent = waiting.length? '👁️ เปิดไพ่ (รอ '+waiting.length+' คน)' : '👁️ เปิดไพ่ · เคลียร์เงิน ✓';
+  }
+
+  // ---------- PLAYER actions ----------
+  var pendBet=0;
+  function setBet(v){ var me2=state&&state.players?state.players[me.id]:null; var max=me2?me2.chips:0;
+    pendBet=Math.max(0,Math.min(v,max)); $('myBet').textContent=pendBet; $('betInput').value=pendBet||''; }
+  $('betInput').addEventListener('input',function(){ setBet(parseInt(this.value)||0); });
+  document.querySelectorAll('.chipbtn').forEach(function(b){ b.addEventListener('click',function(){
+    var v=+b.dataset.v; if(v<0) setBet(0); else setBet(pendBet+v);
+  }); });
+  $('btnBetOk').addEventListener('click',function(){
+    if(pendBet<=0){toast('วางเดิมพันก่อน');return;}
+    roomRef.child('players/'+me.id).update({bet:pendBet}); toast('วางเดิมพัน '+pendBet+' แล้ว');
+  });
+  $('btnHit').addEventListener('click',function(){ hitCard(me.id); });
+  $('btnStay').addEventListener('click',function(){ roomRef.child('players/'+me.id+'/stayed').set(true); });
+  function hitCard(pid){
+    var dealerId=state.meta.dealer||state.meta.host;
+    if(me.id===dealerId){
+      var deck=state.meta.deckLeft||[]; if(!deck.length){toast('ไพ่หมด');return;}
+      var card=deck.pop(); var cur=state.players[pid].cards||[]; cur.push(card);
+      roomRef.update({ ['players/'+pid+'/cards']:cur, ['players/'+pid+'/stayed']:true, 'meta/deckLeft':deck });
+    } else {
+      roomRef.child('players/'+me.id).update({wantHit:true});
+      toast('ขอจั่ว... รอเจ้ามือแจก');
+    }
+  }
+  function hostWatchHits(){
+    if(!roomRef) return;
+    roomRef.child('players').on('child_changed',function(snap){
+      var dealerId=state.meta.dealer||state.meta.host;
+      if(me.id!==dealerId) return;
+      var pid=snap.key, p=snap.val();
+      if(p.wantHit && !p.stayed && state.meta.phase==='playing'){
+        roomRef.child('players/'+pid+'/wantHit').remove();
+        var deck=state.meta.deckLeft||[]; if(!deck.length) return;
+        var card=deck.pop(); var cur=p.cards||[]; cur.push(card);
+        roomRef.update({ ['players/'+pid+'/cards']:cur, ['players/'+pid+'/stayed']:true, 'meta/deckLeft':deck });
+      }
+    });
+  }
+  var _enter=enterRoom;
+  enterRoom=function(){ _enter(); hostWatchHits(); };
+})();
+</script>
+</body>
+</html>

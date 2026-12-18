@@ -69,8 +69,9 @@
   .mcard.red{color:#e23b3b;}
   .mcard.back{background:repeating-linear-gradient(45deg,#1b4a8f 0 4px,#12356b 4px 8px); color:transparent;}
   .mcard .su{font-size:10px;}
-  @keyframes cardFlip{ 0%{transform:rotateY(90deg) scale(.7);opacity:0} 55%{transform:rotateY(-12deg) scale(1.12);opacity:1} 100%{transform:rotateY(0) scale(1);opacity:1} }
-  .mcard.flip{ animation:cardFlip .45s ease-out backwards; box-shadow:0 0 9px rgba(232,200,106,.7); }
+  @keyframes cardFlip{ 0%{transform:rotateY(90deg) scale(.6);opacity:0} 15%{opacity:1} 60%{transform:rotateY(-16deg) scale(1.25);opacity:1} 100%{transform:rotateY(0) scale(1);opacity:1} }
+  .mcard.flip{ animation:cardFlip .55s cubic-bezier(.3,1.4,.5,1) backwards; box-shadow:0 0 12px rgba(232,200,106,.85); }
+  .mcard.waitflip{ background:repeating-linear-gradient(45deg,#1b4a8f 0 4px,#12356b 4px 8px)!important; color:transparent!important; } /* หลังไพ่ ระหว่างรอพลิก */
   .pev{font-size:9px; color:var(--gold2); margin-top:2px; min-height:12px;}
   .prs{font-size:11px; font-weight:700; margin-top:1px;}
   .prs.w{color:#7ef2b0;} .prs.l{color:#ff9f9f;}
@@ -235,7 +236,7 @@
   var SUITS={s:['♠','#222'],h:['♥','#e23b3b'],d:['♦','#e23b3b'],c:['♣','#222']};
   var RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
   var me={id:'p'+Date.now().toString(36)+Math.floor(Math.random()*999), name:'', isHost:false};
-  var roomCode=null, roomRef=null, state=null, flipCounter=0;
+  var roomCode=null, roomRef=null, state=null, flipSeat=0, flipTotal=0, flipActive=false;
 
   function toast(m){ var t=$('toast'); t.innerHTML=m; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){t.style.display='none';},2200); }
 
@@ -335,9 +336,13 @@
   }
   function render(){
     if(!state){ toast('ห้องถูกปิดแล้ว'); location.reload(); return; }
-    flipCounter=0; // รีเซ็ตลำดับพลิกไพ่
     var ph=state.meta.phase, players=state.players||{};
     var pids=Object.keys(players).sort(function(a,b){return (players[a].joined||0)-(players[b].joined||0);});
+    // ลุ้นไพ่: พลิกทีละคน (ไม่รวมเรา+เจ้ามือ) เจ้ามือท้ายสุด — เล่นครั้งเดียวตอนเพิ่งเปิดไพ่
+    var _dId=state.meta.dealer||state.meta.host;
+    flipActive = (ph==='reveal' && render._revRound!==state.meta.round);
+    if(ph==='reveal') render._revRound=state.meta.round;
+    flipSeat=0; flipTotal = flipActive ? pids.filter(function(p){return p!==_dId && p!==me.id && players[p].cards;}).length : 0;
     $('rphase').textContent=PHASE_TH[ph]||ph;
     var ownerId=state.meta.owner||state.meta.host, dealerId=state.meta.dealer||state.meta.host;
     if(!players[dealerId]) dealerId=ownerId; // เจ้ามือหลุดห้อง → กลับมาที่เจ้าของห้อง
@@ -456,12 +461,13 @@
     var cls='pseat'+(isDealer?' dealer':'')+(isMe?' me':'')+(hot?' turn':'')+(sitOut?' out':'')+(p.result==='win'?' win':'')+(p.result==='lose'?' lose':'');
     var showCards=isMe||reveal;   // เห็นไพ่ตัวเอง + ตอนเปิดไพ่เห็นทุกคนรวมเจ้ามือ
     var cardsHtml='';
+    var flipThis=(flipActive && !isMe); // ลุ้นไพ่: พลิกไพ่คนอื่น+เจ้ามือ (เจ้าท้ายสุด) · เล่นครั้งเดียว
+    var seatDelay=0;
+    if(flipThis){ seatDelay = isDealer ? (flipTotal*0.55 + 0.5) : (flipSeat*0.55); if(!isDealer && p.cards) flipSeat++; }
     if(p.cards && p.cards.length){
       p.cards.forEach(function(c,ci){
         if(showCards){ var su=SUITS[c.s]; var red=(c.s==='h'||c.s==='d')?' red':'';
-          var flipThis=(ph==='reveal' && !isMe); // ลุ้นไพ่: พลิกไพ่คนอื่น+เจ้ามือ (เจ้าท้ายสุด)
-          var delay = !flipThis?0:(isDealer?(1.0+ci*0.15):(flipCounter*0.15));
-          if(flipThis && !isDealer) flipCounter++;
+          var delay = flipThis ? (seatDelay + ci*0.14) : 0;
           cardsHtml+='<div class="mcard'+red+(flipThis?' flip':'')+'" style="animation-delay:'+delay+'s"><span>'+c.r+'</span><span class="su">'+su[0]+'</span></div>';
         } else cardsHtml+='<div class="mcard back">?</div>';
       });
@@ -525,6 +531,7 @@
   function isPokCards(c){ return evalHand(c).cat===6; }
   $('btnReveal').addEventListener('click',function(){ doReveal(); });
   function doReveal(){
+    if(!state || state.meta.phase!=='playing') return; // กันเรียกซ้ำ (เปิดไพ่ได้จากเฟส playing เท่านั้น)
     var players=state.players||{}, hostId=state.meta.dealer||state.meta.host;
     if(!players[hostId]) hostId=state.meta.owner||state.meta.host;
     var dealer=players[hostId]; if(!dealer||!dealer.cards) return;

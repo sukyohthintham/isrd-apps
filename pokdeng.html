@@ -78,6 +78,15 @@
   .flipc-front.red{ color:#e23b3b; }
   .flipc-front .su{ font-size:10px; }
   .flipc-back{ transform:rotateY(180deg); background:repeating-linear-gradient(45deg,#1b4a8f 0 4px,#12356b 4px 8px); }
+  /* แง้มไพ่ด้วยนิ้ว (ลากเปิดเอง) — ไพ่ตัวเองตอนแจก */
+  .peekc{ width:34px; height:47px; perspective:320px; display:inline-block; cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none; }
+  .peekc:active{ cursor:grabbing; }
+  .peekc-in{ position:relative; width:100%; height:100%; transform-style:preserve-3d; transform:rotateY(180deg); transition:transform .1s ease-out; }
+  .peekc-face{ position:absolute; inset:0; -webkit-backface-visibility:hidden; backface-visibility:hidden; border-radius:5px; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; box-shadow:0 2px 6px rgba(0,0,0,.5); }
+  .peekc-front{ background:#fff; color:#222; font-weight:700; font-size:15px; }
+  .peekc-front.red{ color:#e23b3b; } .peekc-front .su{ font-size:13px; }
+  .peekc-back{ transform:rotateY(180deg); background:repeating-linear-gradient(45deg,#1b4a8f 0 5px,#12356b 5px 10px); border:1px solid rgba(255,255,255,.15); }
+  .peekc-back::after{ content:'☝'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:15px; opacity:.5; }
   .pev{font-size:9px; color:var(--gold2); margin-top:2px; min-height:12px;}
   .prs{font-size:11px; font-weight:700; margin-top:1px;}
   .prs.w{color:#7ef2b0;} .prs.l{color:#ff9f9f;}
@@ -243,6 +252,8 @@
   var RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
   var me={id:'p'+Date.now().toString(36)+Math.floor(Math.random()*999), name:'', isHost:false};
   var roomCode=null, roomRef=null, state=null, flipSeat=0, flipTotal=0, flipActive=false;
+  var myPeek={};        // ความคืบหน้าการแง้มไพ่ตัวเอง {ci: 0..1} รีเซ็ตทุกรอบ
+  var peekRound=-1;     // รอบล่าสุดที่รีเซ็ต myPeek
 
   function toast(m){ var t=$('toast'); t.innerHTML=m; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){t.style.display='none';},2200); }
 
@@ -367,6 +378,7 @@
     var others=pids.filter(function(p){return p!==dealerId && p!==me.id;});
     others.forEach(function(p,i){ var s=SLOTS[i%SLOTS.length]; html+=seatHtml(p, players[p], false, ph, reveal, s[0], s[1]); });
     if($('felt')._sig!==html){ $('felt')._sig=html; $('felt').innerHTML=html; } // rebuild เฉพาะตอนเปลี่ยนจริง — กัน animation พลิกไพ่ถูกรีสตาร์ท/หายจาก render ซ้ำ
+    if(ph==='playing'){ if(peekRound!==state.meta.round){ peekRound=state.meta.round; myPeek={}; } applyPeek(); } // แง้มไพ่ตัวเอง: รีเซ็ตทุกรอบ แล้วใส่ค่าแง้มกลับหลัง render
     $('btnGift').classList.toggle('hide', ph==='playing'); // แจกชิปได้ทุกเฟสยกเว้นระหว่างจั่ว
 
     // แถบเลือกเจ้ามือ (เฉพาะเจ้าของห้อง ตอนรอ/จบรอบ)
@@ -466,15 +478,16 @@
     var cls='pseat'+(isDealer?' dealer':'')+(isMe?' me':'')+(hot?' turn':'')+(sitOut?' out':'')+(p.result==='win'?' win':'')+(p.result==='lose'?' lose':'');
     var showCards=isMe||reveal;   // เห็นไพ่ตัวเอง + ตอนเปิดไพ่เห็นทุกคนรวมเจ้ามือ
     var cardsHtml='';
-    var revFlip=flipActive; // เปิดไพ่: พลิกทุกคน เจ้ามือท้ายสุด
-    var squeeze=(ph==='playing' && isMe && p.cards && p.cards.length); // แง้มไพ่ตัวเองตอนแจก (ลุ้นมือตัวเอง)
-    var flipThis=revFlip||squeeze;
+    var revFlip=flipActive; // เปิดไพ่โชว์ดาวน์: พลิกอัตโนมัติ เจ้ามือท้ายสุด
+    var myPeekHand=(ph==='playing' && isMe && p.cards && p.cards.length); // ไพ่ตัวเองตอนเล่น = แง้มด้วยนิ้ว (ลุ้นไพ่)
     var seatDelay=0;
     if(revFlip && p.cards){ seatDelay = isDealer ? (flipTotal*0.7 + 0.5) : (flipSeat*0.7); if(!isDealer) flipSeat++; }
     if(p.cards && p.cards.length){
       p.cards.forEach(function(c,ci){
         if(showCards){ var su=SUITS[c.s]; var red=(c.s==='h'||c.s==='d')?' red':'';
-          if(flipThis){ var delay=seatDelay+ci*0.38; // คว่ำไว้ก่อน แล้วค่อยพลิกหงายทีละใบ
+          if(myPeekHand){ // การ์ดคว่ำ ลากนิ้วขึ้นเพื่อแง้มดูเอง
+            cardsHtml+='<div class="peekc" data-ci="'+ci+'"><div class="peekc-in"><div class="peekc-face peekc-front'+red+'"><span>'+c.r+'</span><span class="su">'+su[0]+'</span></div><div class="peekc-face peekc-back"></div></div></div>';
+          } else if(revFlip){ var delay=seatDelay+ci*0.38; // คว่ำไว้ก่อน แล้วค่อยพลิกหงายทีละใบ
             cardsHtml+='<div class="flipc"><div class="flipc-in" style="animation-delay:'+delay+'s"><div class="flipc-face flipc-front'+red+'"><span>'+c.r+'</span><span class="su">'+su[0]+'</span></div><div class="flipc-face flipc-back"></div></div></div>';
           } else {
             cardsHtml+='<div class="mcard'+red+'"><span>'+c.r+'</span><span class="su">'+su[0]+'</span></div>';
@@ -679,6 +692,51 @@
   $('statsModal').addEventListener('click',function(e){ if(e.target===this) this.classList.add('hide'); });
   $('btnHit').addEventListener('click',function(){ hitCard(me.id); });
   $('btnStay').addEventListener('click',function(){ roomRef.child('players/'+me.id+'/stayed').set(true); });
+
+  // ---------- ลุ้นไพ่: แง้มไพ่ตัวเองด้วยนิ้ว/เมาส์ (ลากขึ้นเพื่อค่อยๆเปิดหงาย) ----------
+  function applyPeek(){ // ใส่ค่าการแง้มกลับเข้า DOM หลัง render (0=คว่ำ 1=หงายสุด)
+    document.querySelectorAll('#felt .peekc').forEach(function(el){
+      var ci=el.getAttribute('data-ci'); var pr=myPeek[ci]||0;
+      var inr=el.querySelector('.peekc-in');
+      if(inr) inr.style.transform='rotateY('+(180-pr*180)+'deg)';
+    });
+  }
+  (function setupPeek(){
+    var dragEl=null, dragCi=null, startY=0, startPr=0;
+    var DRAG=70; // ลากขึ้น 70px = หงายเต็มใบ
+    function down(e){
+      var el=e.target.closest ? e.target.closest('.peekc') : null;
+      if(!el || !$('felt').contains(el)) return;
+      dragEl=el; dragCi=el.getAttribute('data-ci'); startPr=myPeek[dragCi]||0;
+      startY=(e.touches?e.touches[0].clientY:e.clientY);
+      el.setPointerCapture && e.pointerId!=null && el.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    }
+    function move(e){
+      if(!dragEl) return;
+      var y=(e.touches?e.touches[0].clientY:e.clientY);
+      var pr=startPr + (startY-y)/DRAG;        // ลากขึ้น = ค่าเพิ่ม
+      pr=Math.max(0,Math.min(1,pr));
+      myPeek[dragCi]=pr;
+      var inr=dragEl.querySelector('.peekc-in');
+      if(inr){ inr.style.transition='none'; inr.style.transform='rotateY('+(180-pr*180)+'deg)'; }
+      e.preventDefault();
+    }
+    function up(){
+      if(!dragEl) return;
+      var inr=dragEl.querySelector('.peekc-in'); if(inr) inr.style.transition='';
+      dragEl=null; dragCi=null; // คาค่าที่แง้มไว้ (ไม่เด้งกลับ) — ปล่อยนิ้วค้างมุมไหนก็ค้างมุมนั้น
+    }
+    var f=$('felt');
+    f.addEventListener('pointerdown',down);
+    document.addEventListener('pointermove',move);
+    document.addEventListener('pointerup',up);
+    document.addEventListener('pointercancel',up);
+    // สำรองสำหรับ browser เก่าที่ไม่มี pointer event
+    f.addEventListener('touchstart',down,{passive:false});
+    document.addEventListener('touchmove',move,{passive:false});
+    document.addEventListener('touchend',up);
+  })();
   function hitCard(pid){
     var dealerId=state.meta.dealer||state.meta.host;
     if(me.id===dealerId){
@@ -705,7 +763,7 @@
     });
   }
   // ---------- ระบบจั่วเวียนทีละคน (turn) + นาฬิกา ----------
-  var TURN_MS=10000; // เวลาต่อตาในการจั่ว — หมดเวลา = สละสิทธิ (อยู่กับไพ่เดิม)
+  var TURN_MS=15000; // เวลาต่อตาในการจั่ว — มีเวลาลุ้น/แง้มไพ่ หมดเวลา = สละสิทธิ (อยู่กับไพ่เดิม)
   var BET_MS=15000;  // เวลาวางเดิมพัน — หมดเวลา = คนยังไม่วางถือว่าพักรอบ แล้วแจกอัตโนมัติ
   function turnOrder(){ var players=state.players||{}, dealerId=state.meta.dealer||state.meta.host;
     var ps=Object.keys(players).filter(function(p){return p!==dealerId && players[p].cards;}).sort(function(a,b){return (players[a].joined||0)-(players[b].joined||0);});

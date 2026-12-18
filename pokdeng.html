@@ -69,9 +69,15 @@
   .mcard.red{color:#e23b3b;}
   .mcard.back{background:repeating-linear-gradient(45deg,#1b4a8f 0 4px,#12356b 4px 8px); color:transparent;}
   .mcard .su{font-size:10px;}
-  @keyframes cardFlip{ 0%{transform:rotateY(90deg) scale(.6);opacity:0} 15%{opacity:1} 60%{transform:rotateY(-16deg) scale(1.25);opacity:1} 100%{transform:rotateY(0) scale(1);opacity:1} }
-  .mcard.flip{ animation:cardFlip .55s cubic-bezier(.3,1.4,.5,1) backwards; box-shadow:0 0 12px rgba(232,200,106,.85); }
-  .mcard.waitflip{ background:repeating-linear-gradient(45deg,#1b4a8f 0 4px,#12356b 4px 8px)!important; color:transparent!important; } /* หลังไพ่ ระหว่างรอพลิก */
+  /* ลุ้นไพ่: การ์ด 2 ด้านจริง (หลังไพ่คว่ำ → ค่อยๆพลิกหงาย) */
+  .flipc{ width:23px; height:31px; perspective:260px; display:inline-block; }
+  .flipc-in{ position:relative; width:100%; height:100%; transform-style:preserve-3d; animation:flipOpen .6s cubic-bezier(.4,0,.2,1) both; }
+  @keyframes flipOpen{ from{transform:rotateY(180deg)} 70%{box-shadow:0 0 13px rgba(232,200,106,.9)} to{transform:rotateY(0)} }
+  .flipc-face{ position:absolute; inset:0; -webkit-backface-visibility:hidden; backface-visibility:hidden; border-radius:4px; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; box-shadow:0 1px 4px rgba(0,0,0,.45); }
+  .flipc-front{ background:#fff; color:#222; font-weight:700; font-size:11px; }
+  .flipc-front.red{ color:#e23b3b; }
+  .flipc-front .su{ font-size:10px; }
+  .flipc-back{ transform:rotateY(180deg); background:repeating-linear-gradient(45deg,#1b4a8f 0 4px,#12356b 4px 8px); }
   .pev{font-size:9px; color:var(--gold2); margin-top:2px; min-height:12px;}
   .prs{font-size:11px; font-weight:700; margin-top:1px;}
   .prs.w{color:#7ef2b0;} .prs.l{color:#ff9f9f;}
@@ -463,12 +469,15 @@
     var cardsHtml='';
     var flipThis=(flipActive && !isMe); // ลุ้นไพ่: พลิกไพ่คนอื่น+เจ้ามือ (เจ้าท้ายสุด) · เล่นครั้งเดียว
     var seatDelay=0;
-    if(flipThis){ seatDelay = isDealer ? (flipTotal*0.55 + 0.5) : (flipSeat*0.55); if(!isDealer && p.cards) flipSeat++; }
+    if(flipThis){ seatDelay = isDealer ? (flipTotal*0.7 + 0.5) : (flipSeat*0.7); if(!isDealer && p.cards) flipSeat++; }
     if(p.cards && p.cards.length){
       p.cards.forEach(function(c,ci){
         if(showCards){ var su=SUITS[c.s]; var red=(c.s==='h'||c.s==='d')?' red':'';
-          var delay = flipThis ? (seatDelay + ci*0.14) : 0;
-          cardsHtml+='<div class="mcard'+red+(flipThis?' flip':'')+'" style="animation-delay:'+delay+'s"><span>'+c.r+'</span><span class="su">'+su[0]+'</span></div>';
+          if(flipThis){ var delay=seatDelay+ci*0.38; // คว่ำไว้ก่อน แล้วค่อยพลิกหงายทีละใบ
+            cardsHtml+='<div class="flipc"><div class="flipc-in" style="animation-delay:'+delay+'s"><div class="flipc-face flipc-front'+red+'"><span>'+c.r+'</span><span class="su">'+su[0]+'</span></div><div class="flipc-face flipc-back"></div></div></div>';
+          } else {
+            cardsHtml+='<div class="mcard'+red+'"><span>'+c.r+'</span><span class="su">'+su[0]+'</span></div>';
+          }
         } else cardsHtml+='<div class="mcard back">?</div>';
       });
     }

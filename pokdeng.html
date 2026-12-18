@@ -153,7 +153,7 @@
         <select id="dealerSel" class="in" style="width:auto;display:inline-block;margin-left:6px;padding:7px 10px;font-size:14px;font-weight:600"></select>
       </div>
       <div style="margin-top:9px">
-        <span style="font-size:12px;color:var(--gold2)">💰 เดิมพันต่อตา (ล็อคเท่ากัน):</span>
+        <span style="font-size:12px;color:var(--gold2)">💰 เดิมพันขั้นต่ำต่อตา:</span>
         <input id="stakeInput" type="number" inputmode="numeric" class="in" style="width:88px;display:inline-block;padding:7px;font-size:14px;font-weight:600;margin:0 6px;text-align:center">
         <button class="phase" id="btnSetStake" style="cursor:pointer;background:rgba(232,200,106,.28);color:var(--gold2)">ตั้ง</button>
       </div>
@@ -177,10 +177,18 @@
 
     <!-- player bet bar -->
     <div class="actbar hide" id="betBar">
-      <div class="betnow">เดิมพันตานี้ (ล็อคเท่ากัน) <b id="stakeShow">100</b> · ชิปคุณ <span id="myChips">0</span> · วางแล้ว <span id="myBet">0</span></div>
-      <div class="row">
-        <button class="btn" id="btnBetOk">✅ ลงเดิมพัน</button>
-        <button class="btn" id="btnAllIn" style="background:linear-gradient(160deg,#ff6b6b,#d13030);color:#fff">🔥 All in (ลงหมด)</button>
+      <div class="betnow">เดิมพันขั้นต่ำ <b id="minShow">100</b> · ชิปคุณ <span id="myChips">0</span> · วางแล้ว <span id="myBet">0</span></div>
+      <div id="betControls">
+        <input class="in" id="betAmt" type="number" inputmode="numeric" style="text-align:center;font-size:19px;font-weight:700;margin-bottom:8px">
+        <div class="row" style="margin-bottom:8px">
+          <button class="btn sec" id="betMin" style="font-size:13px;padding:10px">ขั้นต่ำ</button>
+          <button class="btn sec" id="betP100" style="font-size:13px;padding:10px">+100</button>
+          <button class="btn sec" id="betP500" style="font-size:13px;padding:10px">+500</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="btnBetOk">✅ ลงเดิมพัน</button>
+          <button class="btn" id="btnAllIn" style="background:linear-gradient(160deg,#ff6b6b,#d13030);color:#fff">🔥 All in</button>
+        </div>
       </div>
     </div>
 
@@ -277,6 +285,36 @@
   var PHASE_TH={lobby:'รอผู้เล่น',betting:'วางเดิมพัน',playing:'จั่วไพ่',reveal:'เปิดไพ่',settle:'จบรอบ'};
   // ตำแหน่งที่นั่งรอบโต๊ะ (เจ้ามือบนสุด, เราล่างสุด, ที่เหลือล้อมรอบ)  [left%, top%]
   var SLOTS=[[90,36],[10,36],[90,68],[10,68],[66,22],[34,22],[90,52],[10,52]];
+  // พิกัด % ของที่นั่งแต่ละคน (ตรงกับ render: เจ้ามือบน, เราล่าง, ที่เหลือล้อมรอบ)
+  function seatCoord(pid){
+    var players=state.players||{}, dealerId=state.meta.dealer||state.meta.host;
+    if(!players[dealerId]) dealerId=state.meta.owner||state.meta.host;
+    if(pid===dealerId) return {x:50,y:12};
+    if(pid===me.id) return {x:50,y:87};
+    var pids=Object.keys(players).sort(function(a,b){return (players[a].joined||0)-(players[b].joined||0);});
+    var others=pids.filter(function(p){return p!==dealerId && p!==me.id;});
+    var i=others.indexOf(pid); if(i<0) return {x:50,y:50};
+    var s=SLOTS[i%SLOTS.length]; return {x:s[0],y:s[1]};
+  }
+  function playGiftAnim(from,to,amt){
+    var felt=$('felt'); if(!felt) return; var r=felt.getBoundingClientRect(); if(!r.width) return;
+    var a=seatCoord(from), b=seatCoord(to);
+    var ax=r.left+a.x/100*r.width, ay=r.top+a.y/100*r.height;
+    var bx=r.left+b.x/100*r.width, by=r.top+b.y/100*r.height;
+    for(var k=0;k<6;k++){ (function(k){
+      var c=document.createElement('div'); c.textContent='🪙';
+      c.style.cssText='position:fixed;left:'+ax+'px;top:'+ay+'px;transform:translate(-50%,-50%);font-size:24px;z-index:80;pointer-events:none;transition:all .85s cubic-bezier(.45,0,.25,1);opacity:1;filter:drop-shadow(0 3px 5px rgba(0,0,0,.5))';
+      document.body.appendChild(c);
+      setTimeout(function(){ c.style.left=bx+'px'; c.style.top=by+'px'; c.style.opacity='0.25'; },30+k*70);
+      setTimeout(function(){ c.remove(); },1050+k*70);
+    })(k); }
+    var lab=document.createElement('div'); lab.textContent='+'+(amt||0).toLocaleString();
+    lab.style.cssText='position:fixed;left:'+bx+'px;top:'+by+'px;transform:translate(-50%,-50%);color:#ffe08a;font-weight:800;font-size:17px;z-index:81;pointer-events:none;transition:all 1s ease-out;opacity:0;text-shadow:0 2px 6px #000';
+    document.body.appendChild(lab);
+    setTimeout(function(){ lab.style.opacity='1'; lab.style.top=(by-34)+'px'; },550);
+    setTimeout(function(){ lab.style.opacity='0'; },1700);
+    setTimeout(function(){ lab.remove(); },2100);
+  }
   function render(){
     if(!state){ toast('ห้องถูกปิดแล้ว'); location.reload(); return; }
     var ph=state.meta.phase, players=state.players||{};
@@ -349,11 +387,14 @@
     if(ph==='betting' && !amDealer){
       var meP=players[me.id]||{}, isBroke=(meP.chips||0)<=0, stake=state.meta.stake||100, placed=meP.bet||0;
       $('betBar').classList.remove('hide');
-      $('btnBetOk').classList.toggle('hide',isBroke); $('btnAllIn').classList.toggle('hide',isBroke);
+      $('betControls').classList.toggle('hide',isBroke);
       var bn=$('betBar').querySelector('.betnow');
-      if(isBroke){ bn.innerHTML='💸 ชิปหมด — รอบนี้พัก · รอเจ้ามือเติม/แจกชิป'; }
-      else { $('btnBetOk').textContent = placed>0? ('✔️ วางแล้ว '+placed.toLocaleString()) : ('✅ ลงเดิมพัน '+Math.min(stake,meP.chips).toLocaleString());
-        bn.innerHTML='เดิมพันตานี้ (ล็อค) <b>'+stake.toLocaleString()+'</b> · ชิปคุณ '+(meP.chips||0).toLocaleString()+' · วางแล้ว <b style="color:#7ef2b0">'+placed.toLocaleString()+'</b>'; }
+      if(isBroke){ bn.innerHTML='💸 ชิปหมด — ถ้ามีคนแจกชิป/เจ้ามือเติมให้ เล่นต่อรอบนี้ได้เลย · ไม่งั้นรอรอบหน้า'; }
+      else {
+        if(render._betRound!==state.meta.round){ render._betRound=state.meta.round; $('betAmt').value=Math.min(stake,meP.chips); }
+        $('btnBetOk').textContent = placed>0? '✔️ แก้เดิมพัน' : '✅ ลงเดิมพัน';
+        bn.innerHTML='เดิมพันขั้นต่ำ <b>'+stake.toLocaleString()+'</b> (ลงมากกว่าได้) · ชิปคุณ '+(meP.chips||0).toLocaleString()+' · วางแล้ว <b style="color:#7ef2b0">'+placed.toLocaleString()+'</b>';
+      }
     }
     // แถบจั่วไพ่ — เฉพาะคนที่ถึงตา (turn-based)
     if(ph==='playing' && state.meta.turn===me.id){
@@ -369,6 +410,12 @@
         $('winName').textContent=players[aliveW[0]].name;
         $('winModal').classList.remove('hide');
       }
+    }
+    // เหรียญลอยตอนแจกชิป (เฉพาะครั้งใหม่ ไม่เล่นซ้ำตอนเพิ่งเข้าห้อง)
+    if(state.meta.lastGift){
+      if(render._giftTs===undefined){ render._giftTs=state.meta.lastGift.ts; }
+      else if(state.meta.lastGift.ts!==render._giftTs){ render._giftTs=state.meta.lastGift.ts;
+        playGiftAnim(state.meta.lastGift.from, state.meta.lastGift.to, state.meta.lastGift.amt); }
     }
   }
   function isPok(p){ if(!p.cards||p.cards.length!==2) return false; var e=evalHand(p.cards); return e.cat===6; }
@@ -502,6 +549,7 @@
     if(amt<=0){ toast('ใส่จำนวนชิป'); return; }
     if(amt>(meP.chips||0)){ toast('ชิปของคุณไม่พอ'); return; }
     var up={}; up['players/'+me.id+'/chips']=(meP.chips||0)-amt; up['players/'+to+'/chips']=(players[to].chips||0)+amt;
+    up['meta/lastGift']={from:me.id, to:to, amt:amt, ts:Date.now()}; // trigger เหรียญลอยทุกเครื่อง
     roomRef.update(up); $('giftModal').classList.add('hide'); toast('🎁 แจก '+amt.toLocaleString()+' ชิป ให้ '+players[to].name+' แล้ว');
   });
   $('btnRefill').addEventListener('click',function(){
@@ -519,13 +567,21 @@
   }
 
   // ---------- PLAYER actions ----------
+  function curAmt(){ return parseInt($('betAmt').value)||0; }
+  function setAmt(v){ var me2=state&&state.players?state.players[me.id]:null; var max=me2?(me2.chips||0):0;
+    v=Math.max(0,Math.min(v,max)); $('betAmt').value=v||''; }
   function placeBet(amt){
     var me2=state&&state.players?state.players[me.id]:null; if(!me2) return;
-    amt=Math.min(amt, me2.chips||0);
+    var chips=me2.chips||0, stake=state.meta.stake||100, minA=Math.min(stake,chips);
+    amt=Math.min(amt, chips);
     if(amt<=0){ toast('ชิปไม่พอ'); return; }
+    if(amt<minA){ toast('ต้องลงขั้นต่ำ '+minA.toLocaleString()); setAmt(minA); return; }
     roomRef.child('players/'+me.id).update({bet:amt}); toast('ลงเดิมพัน '+amt.toLocaleString()+' แล้ว');
   }
-  $('btnBetOk').addEventListener('click',function(){ placeBet(state.meta.stake||100); });
+  $('betMin').addEventListener('click',function(){ setAmt(state.meta.stake||100); });
+  $('betP100').addEventListener('click',function(){ setAmt(curAmt()+100); });
+  $('betP500').addEventListener('click',function(){ setAmt(curAmt()+500); });
+  $('btnBetOk').addEventListener('click',function(){ placeBet(curAmt()); });
   $('btnAllIn').addEventListener('click',function(){ var me2=state.players[me.id]; placeBet(me2?me2.chips:0); });
   $('btnSetStake').addEventListener('click',function(){
     if(me.id!==(state.meta.owner||state.meta.host)) return;

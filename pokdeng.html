@@ -344,11 +344,10 @@
     if(!state){ toast('ห้องถูกปิดแล้ว'); location.reload(); return; }
     var ph=state.meta.phase, players=state.players||{};
     var pids=Object.keys(players).sort(function(a,b){return (players[a].joined||0)-(players[b].joined||0);});
-    // ลุ้นไพ่: พลิกทีละคน (ไม่รวมเรา+เจ้ามือ) เจ้ามือท้ายสุด — เล่นครั้งเดียวตอนเพิ่งเปิดไพ่
+    // ลุ้นไพ่: พลิกทุกคนทุกใบ (รวมไพ่ตัวเอง) ไล่ทีละคน เจ้ามือท้ายสุด — เล่นครั้งเดียวตอนเพิ่งเปิดไพ่
     var _dId=state.meta.dealer||state.meta.host;
-    flipActive = (ph==='reveal' && render._revRound!==state.meta.round);
-    if(ph==='reveal') render._revRound=state.meta.round;
-    flipSeat=0; flipTotal = flipActive ? pids.filter(function(p){return p!==_dId && p!==me.id && players[p].cards;}).length : 0;
+    flipActive = (ph==='reveal'); // พลิกทุกครั้งที่อยู่เฟสเปิดไพ่ (กันบน production ที่ render ซ้ำแล้วพลิกหาย)
+    flipSeat=0; flipTotal = flipActive ? pids.filter(function(p){return p!==_dId && players[p].cards;}).length : 0;
     $('rphase').textContent=PHASE_TH[ph]||ph;
     var ownerId=state.meta.owner||state.meta.host, dealerId=state.meta.dealer||state.meta.host;
     if(!players[dealerId]) dealerId=ownerId; // เจ้ามือหลุดห้อง → กลับมาที่เจ้าของห้อง
@@ -467,9 +466,9 @@
     var cls='pseat'+(isDealer?' dealer':'')+(isMe?' me':'')+(hot?' turn':'')+(sitOut?' out':'')+(p.result==='win'?' win':'')+(p.result==='lose'?' lose':'');
     var showCards=isMe||reveal;   // เห็นไพ่ตัวเอง + ตอนเปิดไพ่เห็นทุกคนรวมเจ้ามือ
     var cardsHtml='';
-    var flipThis=(flipActive && !isMe); // ลุ้นไพ่: พลิกไพ่คนอื่น+เจ้ามือ (เจ้าท้ายสุด) · เล่นครั้งเดียว
+    var flipThis=flipActive; // ลุ้นไพ่: พลิกทุกคนทุกใบ รวมไพ่ตัวเอง (เจ้ามือท้ายสุด)
     var seatDelay=0;
-    if(flipThis){ seatDelay = isDealer ? (flipTotal*0.7 + 0.5) : (flipSeat*0.7); if(!isDealer && p.cards) flipSeat++; }
+    if(flipThis && p.cards){ seatDelay = isDealer ? (flipTotal*0.7 + 0.5) : (flipSeat*0.7); if(!isDealer) flipSeat++; }
     if(p.cards && p.cards.length){
       p.cards.forEach(function(c,ci){
         if(showCards){ var su=SUITS[c.s]; var red=(c.s==='h'||c.s==='d')?' red':'';

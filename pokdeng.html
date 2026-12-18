@@ -55,6 +55,11 @@
   .pseat.me .av{border-color:var(--gold);}
   .pseat.win .av{border-color:#7ef2b0; box-shadow:0 0 14px rgba(126,242,176,.6);}
   .pseat.lose{opacity:.72;}
+  .pseat.turn .av{border-color:#ffe08a; box-shadow:0 0 16px rgba(255,224,138,.9); animation:pul 1s infinite;}
+  @keyframes pul{0%,100%{box-shadow:0 0 10px rgba(255,224,138,.6);}50%{box-shadow:0 0 22px rgba(255,224,138,1);}}
+  .pseat.out{opacity:.5;}
+  .tclock{display:inline-block; background:#1a1300; color:#ffe08a; border:1px solid #ffe08a; border-radius:9px; padding:0 7px; font-size:12px; font-weight:700; margin-top:3px;}
+  .ptag{font-size:9px; color:#ff9f9f; margin-top:1px;}
   .pseat .pn{font-size:11px; font-weight:600; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .pseat .pc{font-size:10px; color:var(--gold2);}
   .pseat .pb{font-size:9px; color:#fff; background:rgba(0,0,0,.45); border-radius:10px; padding:1px 7px; display:inline-block; margin-top:2px;}
@@ -88,6 +93,29 @@
 <body>
 <div class="conn" id="conn">● กำลังเชื่อม...</div>
 <div class="toast" id="toast"></div>
+<div id="giftModal" class="hide" style="position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="background:linear-gradient(160deg,#0d5130,#07351f);border:1.5px solid var(--line);border-radius:18px;padding:20px;width:100%;max-width:330px;box-shadow:0 14px 40px rgba(0,0,0,.5)">
+    <div style="color:var(--gold2);font-weight:700;font-size:17px;margin-bottom:4px">🎁 แจกชิปให้เพื่อน</div>
+    <div style="font-size:11px;color:var(--dim);margin-bottom:10px">โอนชิปของคุณให้คนอื่นในห้อง</div>
+    <label class="lb">ให้ใคร</label>
+    <select class="in" id="giftTo"></select>
+    <label class="lb">จำนวนชิป (คุณมี <span id="giftMine">0</span>)</label>
+    <input class="in" id="giftAmt" type="number" inputmode="numeric" placeholder="จำนวนที่จะแจก">
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="giftSend">🎁 ส่งเลย</button>
+      <button class="btn sec" id="giftCancel">ยกเลิก</button>
+    </div>
+  </div>
+</div>
+<div id="winModal" class="hide" style="position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:70;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="background:linear-gradient(160deg,#1a6b3e,#0a3a20);border:2px solid var(--gold);border-radius:22px;padding:28px 22px;text-align:center;max-width:330px;width:100%;box-shadow:0 0 50px rgba(232,200,106,.5)">
+    <div style="font-size:54px;line-height:1">🏆</div>
+    <div style="color:var(--gold2);font-size:26px;font-weight:700;margin:8px 0 4px" id="winName">ผู้ชนะ</div>
+    <div style="color:#fff;font-size:15px;margin-bottom:4px">ชนะการแข่งขัน! 🎉</div>
+    <div style="color:var(--dim);font-size:12px;margin-bottom:16px">เป็นคนสุดท้ายที่เหลือเงินบนโต๊ะ</div>
+    <button class="btn" id="winClose">เยี่ยม! ปิด</button>
+  </div>
+</div>
 <div class="wrap">
   <div class="brand"><h1>🃏 ป็อกเด้งออนไลน์</h1><div class="s">เล่นกับเพื่อน · คนละมือถือ · เรียลไทม์</div></div>
 
@@ -114,11 +142,21 @@
   <div id="table" class="hide">
     <div class="roomhead">
       <div class="roomcode">ห้อง <b id="rcode">----</b></div>
-      <div class="phase" id="rphase">รอผู้เล่น</div>
+      <div style="display:flex;gap:7px;align-items:center">
+        <button class="phase" id="btnGift" style="cursor:pointer;background:rgba(232,200,106,.28);color:var(--gold2)">🎁 แจกชิป</button>
+        <div class="phase" id="rphase">รอผู้เล่น</div>
+      </div>
     </div>
-    <div id="ownerBar" class="hide" style="margin-top:9px;text-align:center;background:rgba(232,200,106,.1);border:1px solid var(--line);border-radius:12px;padding:8px 10px">
-      <span style="font-size:12px;color:var(--gold2)">👑 เลือกเจ้ามือ:</span>
-      <select id="dealerSel" class="in" style="width:auto;display:inline-block;margin-left:6px;padding:7px 10px;font-size:14px;font-weight:600"></select>
+    <div id="ownerBar" class="hide" style="margin-top:9px;text-align:center;background:rgba(232,200,106,.1);border:1px solid var(--line);border-radius:12px;padding:9px 10px">
+      <div id="dealerPick">
+        <span style="font-size:12px;color:var(--gold2)">👑 เลือกเจ้ามือ:</span>
+        <select id="dealerSel" class="in" style="width:auto;display:inline-block;margin-left:6px;padding:7px 10px;font-size:14px;font-weight:600"></select>
+      </div>
+      <div style="margin-top:9px">
+        <span style="font-size:12px;color:var(--gold2)">💰 เดิมพันต่อตา (ล็อคเท่ากัน):</span>
+        <input id="stakeInput" type="number" inputmode="numeric" class="in" style="width:88px;display:inline-block;padding:7px;font-size:14px;font-weight:600;margin:0 6px;text-align:center">
+        <button class="phase" id="btnSetStake" style="cursor:pointer;background:rgba(232,200,106,.28);color:var(--gold2)">ตั้ง</button>
+      </div>
     </div>
     <div class="felt" id="felt"></div>
     <div class="status" id="rstatus"></div>
@@ -133,21 +171,17 @@
         <button class="btn sec" id="btnAddBot" style="font-size:14px">🤖 เพิ่มบอททดสอบ</button>
         <button class="btn sec" id="btnClearBot" style="font-size:14px">🧹 ล้างบอท</button>
       </div>
+      <button class="btn sec hide" id="btnRefill" style="font-size:14px">💵 เติมชิปคนหมดตัว (+1000)</button>
       <button class="btn sec" id="btnLeaveH">ออกจากห้อง</button>
     </div>
 
     <!-- player bet bar -->
     <div class="actbar hide" id="betBar">
-      <div class="betnow">เดิมพันของคุณ: <b id="myBet">0</b> · ชิปเหลือ <span id="myChips">0</span></div>
-      <input class="in" id="betInput" type="number" inputmode="numeric" placeholder="พิมพ์จำนวนเดิมพันเอง" style="margin-bottom:9px;text-align:center;font-size:19px;font-weight:700">
-      <div class="betrow">
-        <button class="chipbtn" data-v="10">+10</button>
-        <button class="chipbtn c50" data-v="50">+50</button>
-        <button class="chipbtn c100" data-v="100">+100</button>
-        <button class="chipbtn c500" data-v="500">+500</button>
-        <button class="chipbtn" data-v="-1" style="border-style:solid;background:#555">ล้าง</button>
+      <div class="betnow">เดิมพันตานี้ (ล็อคเท่ากัน) <b id="stakeShow">100</b> · ชิปคุณ <span id="myChips">0</span> · วางแล้ว <span id="myBet">0</span></div>
+      <div class="row">
+        <button class="btn" id="btnBetOk">✅ ลงเดิมพัน</button>
+        <button class="btn" id="btnAllIn" style="background:linear-gradient(160deg,#ff6b6b,#d13030);color:#fff">🔥 All in (ลงหมด)</button>
       </div>
-      <button class="btn" id="btnBetOk">✅ ยืนยันเดิมพัน</button>
     </div>
 
     <!-- player draw bar -->
@@ -207,7 +241,7 @@
     var deng=sameSuit?3:1;
     return {cat:3,score:pts,mult:deng,label:'แต้ม '+pts+(deng>1?' · 3 เด้ง':'')};
   }
-  function compare(p,d){ if(p.cat!==d.cat) return p.cat>d.cat?1:-1; if(p.score!==d.score) return p.score>d.score?1:-1; return -1; }
+  function compare(p,d){ if(p.cat!==d.cat) return p.cat>d.cat?1:-1; if(p.score!==d.score) return p.score>d.score?1:-1; return 0; } // แต้มเท่ากัน = เสมอ (คืนเงิน)
 
   // ---------- LOBBY ----------
   $('pname').value=localStorage.getItem('pd_name')||'';
@@ -215,7 +249,7 @@
     if(!setupMe()) return;
     roomCode=String(Math.floor(1000+Math.random()*9000)); me.isHost=true;
     roomRef=db.ref('pokdeng/rooms/'+roomCode);
-    var init={ meta:{owner:me.id, dealer:me.id, phase:'lobby', round:0, createdAt:Date.now()}, players:{} };
+    var init={ meta:{owner:me.id, dealer:me.id, phase:'lobby', round:0, stake:100, createdAt:Date.now()}, players:{} };
     init.players[me.id]={name:me.name, chips:me.chips, bet:0, isHost:true, joined:Date.now()};
     roomRef.set(init).then(enterRoom).catch(function(e){toast('สร้างห้องไม่ได้: '+e.message);});
   });
@@ -235,7 +269,7 @@
 
   function enterRoom(){
     $('lobby').classList.add('hide'); $('table').classList.remove('hide'); $('rcode').textContent=roomCode;
-    roomRef.on('value',function(snap){ state=snap.val(); render(); });
+    roomRef.on('value',function(snap){ state=snap.val(); render(); hostTick(); });
     roomRef.child('players/'+me.id).onDisconnect().remove();
   }
 
@@ -251,6 +285,7 @@
     var ownerId=state.meta.owner||state.meta.host, dealerId=state.meta.dealer||state.meta.host;
     if(!players[dealerId]) dealerId=ownerId; // เจ้ามือหลุดห้อง → กลับมาที่เจ้าของห้อง
     var amOwner=(me.id===ownerId), amDealer=(me.id===dealerId);
+    var dealerBroke=(players[dealerId] && (players[dealerId].chips||0)<=0); // เจ้ามือเงินหมด/ติดลบ
     var reveal=(ph==='reveal'||ph==='settle');
 
     // กองเดิมพันกลางโต๊ะ
@@ -265,60 +300,86 @@
     var others=pids.filter(function(p){return p!==dealerId && p!==me.id;});
     others.forEach(function(p,i){ var s=SLOTS[i%SLOTS.length]; html+=seatHtml(p, players[p], false, ph, reveal, s[0], s[1]); });
     $('felt').innerHTML=html;
+    $('btnGift').classList.toggle('hide', ph==='playing'); // แจกชิปได้ทุกเฟสยกเว้นระหว่างจั่ว
 
     // แถบเลือกเจ้ามือ (เฉพาะเจ้าของห้อง ตอนรอ/จบรอบ)
     var humanIds=pids.filter(function(p){return !players[p].isBot;}); // บอทเป็นเจ้ามือไม่ได้
-    var pickable=amOwner && (ph==='lobby'||ph==='settle') && humanIds.length>1;
-    $('ownerBar').classList.toggle('hide',!pickable);
-    if(pickable){
-      var sig=humanIds.map(function(p){return p+':'+players[p].name;}).join('|');
-      if($('dealerSel')._sig!==sig){ $('dealerSel')._sig=sig;
-        $('dealerSel').innerHTML=humanIds.map(function(p){return '<option value="'+p+'">'+esc(players[p].name)+(p===ownerId?' (คุณ)':'')+'</option>';}).join(''); }
-      $('dealerSel').value=dealerId;
+    var showOwner=amOwner && (ph==='lobby'||ph==='settle');
+    $('ownerBar').classList.toggle('hide',!showOwner);
+    if(showOwner){
+      $('dealerPick').classList.toggle('hide', humanIds.length<=1);
+      if(humanIds.length>1){
+        var sig=humanIds.map(function(p){return p+':'+players[p].name;}).join('|');
+        if($('dealerSel')._sig!==sig){ $('dealerSel')._sig=sig;
+          $('dealerSel').innerHTML=humanIds.map(function(p){return '<option value="'+p+'">'+esc(players[p].name)+(p===ownerId?' (คุณ)':'')+'</option>';}).join(''); }
+        $('dealerSel').value=dealerId;
+      }
+      if(document.activeElement!==$('stakeInput')) $('stakeInput').value=state.meta.stake||100;
     }
 
     // สถานะ
     var n=pids.length, dName=players[dealerId]?players[dealerId].name:'เจ้ามือ';
     if(ph==='lobby') $('rstatus').textContent=amOwner?('ผู้เล่น '+n+' คน · บอกรหัส '+roomCode+' ให้เพื่อน · เลือกเจ้ามือแล้วกด "เริ่มรอบ"'):('รอเริ่มเกม · เจ้ามือ: '+dName);
     else if(ph==='betting') $('rstatus').textContent='วางเดิมพัน แล้วเจ้ามือ ('+dName+') จะแจกไพ่';
-    else if(ph==='playing') $('rstatus').textContent='เลือกจั่วไพ่เพิ่ม หรืออยู่';
+    else if(ph==='playing'){ var tn=state.meta.turn, tName=(tn&&players[tn])?players[tn].name:'';
+      $('rstatus').textContent = tn? ('🎯 ตาของ '+tName+(tn===me.id?' (คุณ)':'')+' — จั่วหรืออยู่'):'กำลังเปิดไพ่...'; }
     else if(ph==='settle'||ph==='reveal') $('rstatus').textContent=state.meta.summary||'เปิดไพ่แล้ว · เจ้ามือกดรอบใหม่';
     else $('rstatus').textContent='';
+    if(dealerBroke && (ph==='lobby'||ph==='settle')){
+      $('rstatus').innerHTML='⚠️ <b style="color:#ff9f9f">เจ้ามือ ('+esc(dName)+') เงินหมด/ติดลบ</b> — '+(amOwner?'เลือกเจ้ามือใหม่ด้านบน':'รอเจ้าของห้องเปลี่ยนเจ้ามือ')+' หรือแจกชิปให้เจ้ามือก่อนเล่นต่อ';
+    }
 
     // แถบปุ่ม — เจ้ามือคุมเกม
     $('hostBar').classList.toggle('hide',!amDealer);
     $('betBar').classList.add('hide'); $('drawBar').classList.add('hide');
     if(amDealer){
       $('btnStart').classList.toggle('hide', !(ph==='lobby'||ph==='settle'));
+      if(ph==='lobby'||ph==='settle') $('btnStart').textContent = dealerBroke? '⚠️ เปลี่ยนเจ้ามือก่อน (เจ้าเงินหมด)' : '▶️ เริ่มรอบ (เปิดรับเดิมพัน)';
       $('btnDeal').classList.toggle('hide', ph!=='betting');
-      if(ph==='betting'){ var ub=pids.filter(function(p){return p!==dealerId && !(players[p].bet>0);});
+      if(ph==='betting'){ var ub=pids.filter(function(p){return p!==dealerId && players[p].chips>0 && !(players[p].bet>0);});
         $('btnDeal').textContent = ub.length? '🎴 แจกไพ่ (รอวางเดิมพัน '+ub.length+' คน)' : '🎴 แจกไพ่ ✓'; }
       $('btnReveal').classList.toggle('hide', ph!=='playing');
       $('btnNext').classList.toggle('hide', ph!=='reveal'&&ph!=='settle');
       $('botRow').classList.toggle('hide', !(ph==='lobby'||ph==='settle'));
+      var broke=pids.filter(function(p){return (players[p].chips||0)<=0 && !players[p].isBot;});
+      $('btnRefill').classList.toggle('hide', !(broke.length && ph!=='playing' && ph!=='reveal'));
       $('btnLeaveH').textContent=amOwner?'ปิดห้อง':'ออกจากห้อง';
-      if(ph==='playing') maybeAutoReveal(players,pids,dealerId);
     }
-    if(!amDealer){
-      if(ph==='betting'){
-        if(render._betRound!==state.meta.round){ render._betRound=state.meta.round; pendBet=0; if($('betInput'))$('betInput').value=''; }
-        $('betBar').classList.remove('hide');
-        $('myBet').textContent=pendBet||(players[me.id]?players[me.id].bet||0:0);
-        $('myChips').textContent=players[me.id]?players[me.id].chips:0;
+    // แถบวางเดิมพัน (ผู้เล่น)
+    if(ph==='betting' && !amDealer){
+      var meP=players[me.id]||{}, isBroke=(meP.chips||0)<=0, stake=state.meta.stake||100, placed=meP.bet||0;
+      $('betBar').classList.remove('hide');
+      $('btnBetOk').classList.toggle('hide',isBroke); $('btnAllIn').classList.toggle('hide',isBroke);
+      var bn=$('betBar').querySelector('.betnow');
+      if(isBroke){ bn.innerHTML='💸 ชิปหมด — รอบนี้พัก · รอเจ้ามือเติม/แจกชิป'; }
+      else { $('btnBetOk').textContent = placed>0? ('✔️ วางแล้ว '+placed.toLocaleString()) : ('✅ ลงเดิมพัน '+Math.min(stake,meP.chips).toLocaleString());
+        bn.innerHTML='เดิมพันตานี้ (ล็อค) <b>'+stake.toLocaleString()+'</b> · ชิปคุณ '+(meP.chips||0).toLocaleString()+' · วางแล้ว <b style="color:#7ef2b0">'+placed.toLocaleString()+'</b>'; }
+    }
+    // แถบจั่วไพ่ — เฉพาะคนที่ถึงตา (turn-based)
+    if(ph==='playing' && state.meta.turn===me.id){
+      var mp=players[me.id];
+      if(mp && mp.cards && !mp.stayed && !isPok(mp)){ $('drawBar').classList.remove('hide');
+        $('drawHint').textContent=(amDealer?'ไพ่เจ้ามือ':'ไพ่ของคุณ')+' — จั่วเพิ่มไหม?'; }
+    }
+    // popup ผู้ชนะคนสุดท้าย (เหลือคนมีเงินคนเดียว)
+    if((ph==='settle'||ph==='reveal') && pids.length>=2){
+      var aliveW=pids.filter(function(p){return (players[p].chips||0)>0;});
+      if(aliveW.length===1 && render._wonRound!==state.meta.round){
+        render._wonRound=state.meta.round;
+        $('winName').textContent=players[aliveW[0]].name;
+        $('winModal').classList.remove('hide');
       }
-      else if(ph==='playing' && players[me.id] && players[me.id].cards && !players[me.id].stayed && !isPok(players[me.id])){ $('drawBar').classList.remove('hide'); $('drawHint').textContent='ไพ่ของคุณ — จะจั่วเพิ่มไหม?'; }
-    }
-    // เจ้ามือจั่วเองในเฟส playing
-    if(amDealer && ph==='playing'){
-      var d=players[dealerId];
-      if(d && d.cards && !d.stayed && !isPok(d)){ $('drawBar').classList.remove('hide'); $('drawHint').textContent='ไพ่เจ้ามือ — จั่วเพิ่มไหม?'; }
     }
   }
   function isPok(p){ if(!p.cards||p.cards.length!==2) return false; var e=evalHand(p.cards); return e.cat===6; }
   function seatHtml(pid, p, isDealer, ph, reveal, x, y){
     if(!p) return '';
     var isMe=(pid===me.id);
-    var cls='pseat'+(isDealer?' dealer':'')+(isMe?' me':'')+(p.result==='win'?' win':'')+(p.result==='lose'?' lose':'');
+    var isTurn=(ph==='playing' && state.meta.turn===pid);
+    var waitBet=(!isDealer && ph==='betting' && (p.chips||0)>0 && !(p.bet>0)); // ยังไม่วางเดิมพัน
+    var hot=isTurn||waitBet;
+    var sitOut=(!isDealer && ph!=='lobby' && (p.chips||0)<=0 && !(p.bet>0));
+    var cls='pseat'+(isDealer?' dealer':'')+(isMe?' me':'')+(hot?' turn':'')+(sitOut?' out':'')+(p.result==='win'?' win':'')+(p.result==='lose'?' lose':'');
     var showCards=isMe||reveal;   // เห็นไพ่ตัวเอง + ตอนเปิดไพ่เห็นทุกคนรวมเจ้ามือ
     var cardsHtml='';
     if(p.cards && p.cards.length){
@@ -329,13 +390,18 @@
       });
     }
     var ev=''; if(showCards && p.cards && p.cards.length) ev=evalHand(p.cards).label;
-    var rs=''; if(reveal && p.result && !isDealer){ rs='<div class="prs '+(p.result==='win'?'w':'l')+'">'+(p.result==='win'?'ชนะ +':'แพ้ ')+(p.delta||0)+'</div>'; }
+    var rs=''; if(reveal && p.result && !isDealer){
+      if(p.result==='push'){ rs='<div class="prs" style="color:#ffe08a">เสมอ · คืนเงิน</div>'; }
+      else rs='<div class="prs '+(p.result==='win'?'w':'l')+'">'+(p.result==='win'?'ชนะ +':'แพ้ ')+(p.delta||0)+'</div>'; }
     var betTxt=(ph!=='lobby'&&!isDealer&&p.bet)?'<div class="pb">💵 '+p.bet+'</div>':'';
     var av=isDealer?'🎩':'🙂';
+    var clock=hot?'<div class="tclock" id="clk_'+pid+'">⏱</div>':'';
+    var tag=sitOut?'<div class="ptag">💸 หมดตัว · พัก</div>':'';
     return '<div class="'+cls+'" style="left:'+x+'%;top:'+y+'%">'+
+      clock+
       '<div class="av">'+av+'</div>'+
       '<div class="pn">'+esc(p.name)+(isMe?' (คุณ)':'')+(isDealer?' 👑':'')+'</div>'+
-      '<div class="pc">💰 '+(p.chips||0).toLocaleString()+'</div>'+betTxt+
+      '<div class="pc">💰 '+(p.chips||0).toLocaleString()+'</div>'+betTxt+tag+
       '<div class="mini">'+cardsHtml+'</div>'+
       '<div class="pev">'+ev+'</div>'+rs+'</div>';
   }
@@ -343,25 +409,35 @@
 
   // ---------- HOST actions ----------
   $('btnStart').addEventListener('click',function(){
-    var players=state.players||{}; var up={'meta/phase':'betting','meta/round':(state.meta.round||0)+1,'meta/summary':null};
+    var dId=state.meta.dealer||state.meta.host;
+    if((state.players[dId].chips||0)<=0){ toast('🎩 เจ้ามือเงินหมด/ติดลบ — ต้องเปลี่ยนเจ้ามือก่อน (เจ้าของห้องเลือกเจ้ามือใหม่ หรือรับแจกชิป)'); return; }
+    var players=state.players||{}; var up={'meta/phase':'betting','meta/round':(state.meta.round||0)+1,'meta/summary':null,'meta/turn':null,'meta/turnDeadline':null,'meta/betDeadline':Date.now()+BET_MS};
     Object.keys(players).forEach(function(p){ up['players/'+p+'/bet']=0; up['players/'+p+'/cards']=null; up['players/'+p+'/stayed']=null; up['players/'+p+'/wantHit']=null; up['players/'+p+'/result']=null; up['players/'+p+'/delta']=null;
-      if(players[p].isBot){ up['players/'+p+'/bet']=(Math.floor(Math.random()*26)+5)*10; } }); // บอทวางเดิมพันเอง 50-300
+      if(players[p].isBot && (players[p].chips||0)>0){ up['players/'+p+'/bet']=Math.min(players[p].chips, state.meta.stake||100); } }); // บอทวางเท่า stake
     roomRef.update(up);
   });
   $('btnDeal').addEventListener('click',function(){
     var players=state.players||{}, dealerId=state.meta.dealer||state.meta.host;
     var others=Object.keys(players).filter(function(p){return p!==dealerId;});
     if(others.length===0){ toast('ต้องมีผู้เล่นอย่างน้อย 1 คนก่อนแจกไพ่ · กด "เพิ่มบอททดสอบ" เพื่อลองคนเดียว'); return; }
-    var unbet=others.filter(function(p){return !(players[p].bet>0);});
-    if(unbet.length){ toast('⏳ รอผู้เล่นวางเดิมพันก่อน: '+unbet.map(function(p){return players[p].name;}).join(', ')); return; }
+    var overtime=state.meta.betDeadline && Date.now()>state.meta.betDeadline;
+    var unbet=others.filter(function(p){return players[p].chips>0 && !(players[p].bet>0);}); // คนมีชิปต้องวางครบ
+    if(unbet.length && !overtime){ toast('⏳ รอผู้เล่นวางเดิมพันก่อน: '+unbet.map(function(p){return players[p].name;}).join(', ')); return; }
+    var bettors=others.filter(function(p){return players[p].bet>0;});
+    if(bettors.length===0){ toast('ยังไม่มีใครวางเดิมพัน'); return; }
+    performDeal();
+  });
+  function performDeal(){
+    var players=state.players||{}, dealerId=state.meta.dealer||state.meta.host;
     var deck=freshDeck(), up={};
     Object.keys(players).sort().forEach(function(p){
+      if(p!==dealerId && !(players[p].bet>0)){ up['players/'+p+'/cards']=null; up['players/'+p+'/stayed']=true; return; } // หมดตัว/ไม่วาง = พักรอบนี้
       var c=[deck.pop(),deck.pop()]; up['players/'+p+'/cards']=c;
       up['players/'+p+'/stayed']= players[p].isBot ? true : isPokCards(c); // บอทอยู่เสมอ
     });
-    up['meta/deckLeft']=deck; up['meta/phase']='playing';
+    up['meta/deckLeft']=deck; up['meta/phase']='playing'; up['meta/turn']=null; up['meta/turnDeadline']=null; up['meta/betDeadline']=null;
     roomRef.update(up);
-  });
+  }
   function isPokCards(c){ return evalHand(c).cat===6; }
   $('btnReveal').addEventListener('click',function(){ doReveal(); });
   function doReveal(){
@@ -373,8 +449,8 @@
       if(p===hostId) return; var pl=players[p]; if(!pl.cards){ return; }
       var bet=pl.bet||0; if(bet<=0){ up['players/'+p+'/result']=null; up['players/'+p+'/delta']=null; return; } // ไม่วางเดิมพัน = ไม่ตัดสิน
       var pe=evalHand(pl.cards), cmp=compare(pe,de);
-      var delta=0;
-      if(cmp>0){ delta = bet*pe.mult; } else { delta = -bet*de.mult; }
+      if(cmp===0){ up['players/'+p+'/result']='push'; up['players/'+p+'/delta']=0; summ.push(pl.name+' เสมอ'); return; } // เสมอ = คืนเงิน ไม่เปลี่ยนชิป
+      var delta = cmp>0 ? bet*pe.mult : -Math.min(bet*de.mult, pl.chips||0); // ผู้เล่นแพ้ไม่เกินชิปที่มี (ไม่ติดลบ)
       up['players/'+p+'/result']=cmp>0?'win':'lose';
       up['players/'+p+'/delta']=delta;
       up['players/'+p+'/chips']=(pl.chips||0)+delta;
@@ -408,6 +484,32 @@
     var v=this.value, nm=(state.players[v]||{}).name||'';
     roomRef.update({'meta/dealer':v}); toast('ตั้ง '+nm+' เป็นเจ้ามือ 🎩');
   });
+  // ----- แจกชิปให้เพื่อน -----
+  $('btnGift').addEventListener('click',function(){
+    var players=state.players||{}, meP=players[me.id]||{};
+    var opts=Object.keys(players).filter(function(p){return p!==me.id && !players[p].isBot;})
+      .sort(function(a,b){return (players[a].joined||0)-(players[b].joined||0);})
+      .map(function(p){return '<option value="'+p+'">'+esc(players[p].name)+(p===(state.meta.dealer||state.meta.host)?' (เจ้ามือ)':'')+'</option>';}).join('');
+    if(!opts){ toast('ยังไม่มีเพื่อนในห้อง'); return; }
+    $('giftTo').innerHTML=opts; $('giftMine').textContent=(meP.chips||0).toLocaleString(); $('giftAmt').value='';
+    $('giftModal').classList.remove('hide');
+  });
+  $('giftCancel').addEventListener('click',function(){ $('giftModal').classList.add('hide'); });
+  $('giftModal').addEventListener('click',function(e){ if(e.target===this) this.classList.add('hide'); });
+  $('giftSend').addEventListener('click',function(){
+    var players=state.players||{}, meP=players[me.id]||{}, to=$('giftTo').value, amt=parseInt($('giftAmt').value)||0;
+    if(!to||!players[to]){ toast('เลือกคนรับ'); return; }
+    if(amt<=0){ toast('ใส่จำนวนชิป'); return; }
+    if(amt>(meP.chips||0)){ toast('ชิปของคุณไม่พอ'); return; }
+    var up={}; up['players/'+me.id+'/chips']=(meP.chips||0)-amt; up['players/'+to+'/chips']=(players[to].chips||0)+amt;
+    roomRef.update(up); $('giftModal').classList.add('hide'); toast('🎁 แจก '+amt.toLocaleString()+' ชิป ให้ '+players[to].name+' แล้ว');
+  });
+  $('btnRefill').addEventListener('click',function(){
+    var players=state.players||{}, up={}, cnt=0;
+    Object.keys(players).forEach(function(p){ if((players[p].chips||0)<=0 && !players[p].isBot){ up['players/'+p+'/chips']=1000; cnt++; } });
+    if(!cnt){toast('ไม่มีใครหมดตัว');return;}
+    roomRef.update(up); toast('💵 เติมชิป '+cnt+' คน (+1000)');
+  });
   function leave(){ if(me.isHost){ if(confirm('ปิดห้อง? ทุกคนจะออก')) roomRef.remove().then(function(){location.reload();}); }
     else roomRef.child('players/'+me.id).remove().then(function(){location.reload();}); }
 
@@ -417,17 +519,20 @@
   }
 
   // ---------- PLAYER actions ----------
-  var pendBet=0;
-  function setBet(v){ var me2=state&&state.players?state.players[me.id]:null; var max=me2?me2.chips:0;
-    pendBet=Math.max(0,Math.min(v,max)); $('myBet').textContent=pendBet; $('betInput').value=pendBet||''; }
-  $('betInput').addEventListener('input',function(){ setBet(parseInt(this.value)||0); });
-  document.querySelectorAll('.chipbtn').forEach(function(b){ b.addEventListener('click',function(){
-    var v=+b.dataset.v; if(v<0) setBet(0); else setBet(pendBet+v);
-  }); });
-  $('btnBetOk').addEventListener('click',function(){
-    if(pendBet<=0){toast('วางเดิมพันก่อน');return;}
-    roomRef.child('players/'+me.id).update({bet:pendBet}); toast('วางเดิมพัน '+pendBet+' แล้ว');
+  function placeBet(amt){
+    var me2=state&&state.players?state.players[me.id]:null; if(!me2) return;
+    amt=Math.min(amt, me2.chips||0);
+    if(amt<=0){ toast('ชิปไม่พอ'); return; }
+    roomRef.child('players/'+me.id).update({bet:amt}); toast('ลงเดิมพัน '+amt.toLocaleString()+' แล้ว');
+  }
+  $('btnBetOk').addEventListener('click',function(){ placeBet(state.meta.stake||100); });
+  $('btnAllIn').addEventListener('click',function(){ var me2=state.players[me.id]; placeBet(me2?me2.chips:0); });
+  $('btnSetStake').addEventListener('click',function(){
+    if(me.id!==(state.meta.owner||state.meta.host)) return;
+    var v=parseInt($('stakeInput').value)||0; if(v<1){toast('ใส่จำนวนเดิมพัน');return;}
+    roomRef.update({'meta/stake':v}); toast('ตั้งเดิมพันต่อตา = '+v.toLocaleString()+' (ล็อคเท่ากัน)');
   });
+  $('winClose').addEventListener('click',function(){ $('winModal').classList.add('hide'); });
   $('btnHit').addEventListener('click',function(){ hitCard(me.id); });
   $('btnStay').addEventListener('click',function(){ roomRef.child('players/'+me.id+'/stayed').set(true); });
   function hitCard(pid){
@@ -455,6 +560,65 @@
       }
     });
   }
+  // ---------- ระบบจั่วเวียนทีละคน (turn) + นาฬิกา ----------
+  var TURN_MS=10000; // เวลาต่อตาในการจั่ว — หมดเวลา = สละสิทธิ (อยู่กับไพ่เดิม)
+  var BET_MS=15000;  // เวลาวางเดิมพัน — หมดเวลา = คนยังไม่วางถือว่าพักรอบ แล้วแจกอัตโนมัติ
+  function turnOrder(){ var players=state.players||{}, dealerId=state.meta.dealer||state.meta.host;
+    var ps=Object.keys(players).filter(function(p){return p!==dealerId && players[p].cards;}).sort(function(a,b){return (players[a].joined||0)-(players[b].joined||0);});
+    ps.push(dealerId); return ps; } // ผู้เล่นก่อน (ตามลำดับเข้า) แล้วเจ้ามือท้ายสุด
+  function nextTurn(){ var order=turnOrder(), players=state.players||{};
+    for(var i=0;i<order.length;i++){ var p=order[i]; if(players[p] && players[p].cards && !players[p].stayed) return p; } return null; }
+  function hostTick(){ // เจ้ามือคุม: จับเวลาวางเดิมพัน + เลื่อนตาจั่ว + เปิดไพ่อัตโนมัติ
+    if(!state||!roomRef) return;
+    var dealerId=state.meta.dealer||state.meta.host;
+    if(me.id!==dealerId) return;
+    // เฟสวางเดิมพัน — หมดเวลาแล้วแจกอัตโนมัติ (คนยังไม่วาง = พักรอบ)
+    if(state.meta.phase==='betting'){
+      var dl=state.meta.betDeadline;
+      if(dl && Date.now()>dl+300){
+        var players=state.players||{};
+        var bettors=Object.keys(players).filter(function(p){return p!==dealerId && players[p].bet>0;});
+        if(bettors.length>0) performDeal(); // มีคนวาง → แจกเลย
+      }
+      return;
+    }
+    if(state.meta.phase!=='playing') return;
+    var turn=state.meta.turn, players=state.players||{};
+    if(turn && players[turn] && players[turn].cards && !players[turn].stayed){
+      if(state.meta.turnDeadline && Date.now()>state.meta.turnDeadline+300){
+        var nm=players[turn].name; roomRef.child('players/'+turn+'/stayed').set(true);
+        toast('⏱ หมดเวลา · '+nm+' สละสิทธิ (อยู่กับไพ่เดิม)');
+      }
+      return; // ยังรอคนนี้
+    }
+    var nt=nextTurn();
+    if(nt===null){ if(state.meta.turn!=null) roomRef.update({'meta/turn':null,'meta/turnDeadline':null}); doReveal(); return; }
+    if(nt!==turn) roomRef.update({'meta/turn':nt,'meta/turnDeadline':Date.now()+TURN_MS});
+  }
+  function uiClock(){ // ทุก client: อัปเดตนาฬิกานับถอยหลัง (ทั้งเฟสวางเดิมพัน + จั่ว)
+    if(!state) return;
+    var ph=state.meta.phase, players=state.players||{}, dealerId=state.meta.dealer||state.meta.host;
+    if(ph==='betting'){
+      var bdl=state.meta.betDeadline; if(!bdl) return;
+      var bsec=Math.max(0,Math.ceil((bdl-Date.now())/1000));
+      var wait=[]; Object.keys(players).forEach(function(pid){
+        var waiting=(pid!==dealerId && players[pid].chips>0 && !(players[pid].bet>0));
+        var clk=document.getElementById('clk_'+pid); if(clk) clk.textContent='⏱ '+bsec;
+        if(waiting) wait.push(players[pid].name);
+      });
+      $('rstatus').textContent = wait.length? ('💰 รอวางเดิมพัน: '+wait.join(', ')+' · ⏱ '+bsec+' วิ'):'✅ ทุกคนวางแล้ว · เจ้ามือแจกไพ่ได้';
+      return;
+    }
+    if(ph!=='playing') return;
+    var turn=state.meta.turn, dl=state.meta.turnDeadline; if(!turn||!dl) return;
+    var sec=Math.max(0,Math.ceil((dl-Date.now())/1000));
+    var clk=document.getElementById('clk_'+turn); if(clk) clk.textContent='⏱ '+sec;
+    if(turn===me.id && !$('drawBar').classList.contains('hide')){
+      $('drawHint').textContent=(me.id===dealerId?'ไพ่เจ้ามือ':'ไพ่ของคุณ')+' — จั่วไหม? ⏱ '+sec+' วิ';
+    }
+  }
+  setInterval(hostTick,1000); setInterval(uiClock,400);
+
   var _enter=enterRoom;
   enterRoom=function(){ _enter(); hostWatchHits(); };
 })();

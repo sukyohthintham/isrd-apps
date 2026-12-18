@@ -366,7 +366,7 @@
     // ที่เหลือล้อมรอบ
     var others=pids.filter(function(p){return p!==dealerId && p!==me.id;});
     others.forEach(function(p,i){ var s=SLOTS[i%SLOTS.length]; html+=seatHtml(p, players[p], false, ph, reveal, s[0], s[1]); });
-    $('felt').innerHTML=html;
+    if($('felt')._sig!==html){ $('felt')._sig=html; $('felt').innerHTML=html; } // rebuild เฉพาะตอนเปลี่ยนจริง — กัน animation พลิกไพ่ถูกรีสตาร์ท/หายจาก render ซ้ำ
     $('btnGift').classList.toggle('hide', ph==='playing'); // แจกชิปได้ทุกเฟสยกเว้นระหว่างจั่ว
 
     // แถบเลือกเจ้ามือ (เฉพาะเจ้าของห้อง ตอนรอ/จบรอบ)
@@ -466,9 +466,11 @@
     var cls='pseat'+(isDealer?' dealer':'')+(isMe?' me':'')+(hot?' turn':'')+(sitOut?' out':'')+(p.result==='win'?' win':'')+(p.result==='lose'?' lose':'');
     var showCards=isMe||reveal;   // เห็นไพ่ตัวเอง + ตอนเปิดไพ่เห็นทุกคนรวมเจ้ามือ
     var cardsHtml='';
-    var flipThis=flipActive; // ลุ้นไพ่: พลิกทุกคนทุกใบ รวมไพ่ตัวเอง (เจ้ามือท้ายสุด)
+    var revFlip=flipActive; // เปิดไพ่: พลิกทุกคน เจ้ามือท้ายสุด
+    var squeeze=(ph==='playing' && isMe && p.cards && p.cards.length); // แง้มไพ่ตัวเองตอนแจก (ลุ้นมือตัวเอง)
+    var flipThis=revFlip||squeeze;
     var seatDelay=0;
-    if(flipThis && p.cards){ seatDelay = isDealer ? (flipTotal*0.7 + 0.5) : (flipSeat*0.7); if(!isDealer) flipSeat++; }
+    if(revFlip && p.cards){ seatDelay = isDealer ? (flipTotal*0.7 + 0.5) : (flipSeat*0.7); if(!isDealer) flipSeat++; }
     if(p.cards && p.cards.length){
       p.cards.forEach(function(c,ci){
         if(showCards){ var su=SUITS[c.s]; var red=(c.s==='h'||c.s==='d')?' red':'';

@@ -112,6 +112,10 @@
       <div class="rcode" id="waitCode">----</div>
       <div id="waitMsg" style="font-size:9px;color:var(--gold);line-height:1.8">⏳ รอเพื่อนเข้าห้อง...</div>
       <div id="hostStart" class="hide" style="margin-top:14px">
+        <div style="font-size:8px;color:var(--dim);margin-bottom:7px">ชุดรูป</div>
+        <div class="diff" id="themeSel" style="justify-content:center;margin-bottom:10px;flex-wrap:wrap">
+          <button data-th="warehouse" class="on">🏬 สินค้า</button><button data-th="sports">⚽ กีฬา</button><button data-th="food">🍉 ขนม</button><button data-th="animals">🐶 สัตว์</button>
+        </div>
         <div style="font-size:8px;color:var(--dim);margin-bottom:7px">ความยาก</div>
         <div class="diff" id="diffSel" style="justify-content:center;margin-bottom:10px">
           <button data-c="12">ง่าย 12</button><button data-c="16" class="on">กลาง 16</button><button data-c="24">ยาก 24</button>
@@ -158,6 +162,14 @@ var CARD_POOL=/*__CARDS__*/[{"id":"NTPO0025WH00FF","src":"data:image/png;base64,
   "use strict";
   var $=function(id){return document.getElementById(id);};
   var FALLBACK=['👕','👔','👗','👖','🧥','🧢','👒','👜','🎒','👛','👟','👠','👢','🧣','🕶️','⌚','🧦','🧤','👚','🥾','👝','🎽','🩳','👞'].map(function(e){return {id:e,icon:e};});
+  function emo(a){return a.map(function(e){return {id:e,icon:e};});}
+  var THEMES={
+    warehouse:{pool:(window.CARD_POOL||FALLBACK)},
+    sports:{pool:emo(['⚽','🏀','🏈','⚾','🥎','🎾','🏐','🏉','🥏','🎱','🏓','🏸','🏒','🏑','🥍','🏏','🥊','🥋','⛳','🏹'])},
+    food:{pool:emo(['🍉','🍓','🍌','🍍','🍇','🥝','🍒','🍑','🥥','🍩','🍔','🍟','🌮','🍕','🧁','🍭','🍦','🍗','🥨','🧀'])},
+    animals:{pool:emo(['🐶','🐱','🦊','🐼','🐸','🦄','🐙','🦖','🐵','🐨','🐯','🦁','🐷','🐮','🐔','🐧','🦉','🦋','🐢','🐬'])}
+  };
+  var themeSel='warehouse';
 
   firebase.initializeApp({
     apiKey:"AIzaSyApHXH3htRZg2LU1W-4Rk4MK1GPKed3YUw",
@@ -234,6 +246,8 @@ var CARD_POOL=/*__CARDS__*/[{"id":"NTPO0025WH00FF","src":"data:image/png;base64,
   // diff/time selectors (host)
   $('diffSel').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b)return; diffSel=+b.dataset.c;
     [].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);}); });
+  $('themeSel').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b)return; themeSel=b.dataset.th;
+    [].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);}); });
   $('timeSel').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b)return; timeSel=+b.dataset.t;
     [].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);}); });
 
@@ -242,7 +256,8 @@ var CARD_POOL=/*__CARDS__*/[{"id":"NTPO0025WH00FF","src":"data:image/png;base64,
 
   function startGame(){
     var n=diffSel, npair=n/2;
-    var pool=(window.CARD_POOL&&CARD_POOL.length>=npair)?CARD_POOL:FALLBACK;
+    var th=THEMES[themeSel]||THEMES.warehouse;
+    var pool=(th.pool&&th.pool.length>=npair)?th.pool:FALLBACK;
     var pick=shuffle(pool.slice()).slice(0,npair);
     var cards=[]; pick.forEach(function(it){ cards.push(it.id); cards.push(it.id); }); shuffle(cards);
     // store src map used this game (ids only in deck; lookup from pool by id)
@@ -270,7 +285,7 @@ var CARD_POOL=/*__CARDS__*/[{"id":"NTPO0025WH00FF","src":"data:image/png;base64,
 
   // id -> card pool lookup
   var POOLMAP={}; (function(){ var P=window.CARD_POOL||FALLBACK; P.forEach(function(it){ POOLMAP[it.id]=it; }); FALLBACK.forEach(function(it){ if(!POOLMAP[it.id])POOLMAP[it.id]=it; }); })();
-  function faceHtml(id){ var it=POOLMAP[id]||{icon:'❓'};
+  function faceHtml(id){ var it=POOLMAP[id]||{icon:id};
     return it.src ? '<img class="ic" src="'+it.src+'" alt="" draggable="false">' : '<span class="ic">'+(it.icon||id)+'</span>'; }
 
   var builtDeckKey='';

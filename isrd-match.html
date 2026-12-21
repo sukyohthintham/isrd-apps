@@ -69,7 +69,7 @@
   .back .bx{font-size:18px;}
   .front{background:linear-gradient(160deg,#fdfefe,#f2f6fc); transform:rotateY(180deg); overflow:hidden;}
   .front img.ic{width:100%; height:100%; object-fit:contain; display:block;}
-  .front span.ic{font-size:26px; line-height:1;}
+  .front span.ic{font-size:var(--isz,34px); line-height:1;}
   .card.done .front{background:linear-gradient(160deg,#c9f7d2,#9fe6b4); border-color:#2bb14b; box-shadow:0 0 0 2px #2bb14b inset;} .card.done{pointer-events:none;}
   .card.bad .front{background:linear-gradient(160deg,#ffd4d4,#ffb0b0); border-color:#e23b3b;}
   /* controls */
@@ -87,7 +87,7 @@
   .toast{position:fixed; left:50%; top:16px; transform:translateX(-50%); background:#131a2e; color:#fff;
     border:3px solid var(--gold); border-radius:10px; padding:10px 16px; font-size:9px; z-index:40; display:none; white-space:pre; text-align:center; max-width:90%;}
   .rcode{font-size:20px; color:var(--gold); letter-spacing:3px; margin:8px 0;}
-  @media(max-width:620px){ .front span.ic{font-size:21px;} .top h1{font-size:14px;} .back .bx{font-size:15px;} }
+  @media(max-width:620px){ .top h1{font-size:14px;} .back .bx{font-size:15px;} }
   @media(max-height:700px){ .top .sub{display:none;} }
 </style>
 </head>
@@ -289,8 +289,10 @@ var CARD_POOL=/*__CARDS__*/[{"id":"NTPO0025WH00FF","src":"data:image/png;base64,
     return it.src ? '<img class="ic" src="'+it.src+'" alt="" draggable="false">' : '<span class="ic">'+(it.icon||id)+'</span>'; }
 
   var builtDeckKey='';
+  function sizeIcons(){ var g=$('grid'); var c=g.firstElementChild; if(!c)return; var w=c.clientWidth||0,h=c.clientHeight||0; if(!w||!h)return;
+    g.style.setProperty('--isz',Math.round(Math.min(w,h)*0.62)+'px'); }
   function layoutGrid(n){ var portrait=window.innerWidth<560; var cols=portrait?(n<=12?3:4):(n===12?4:n===16?4:6); var rows=Math.ceil(n/cols);
-    var g=$('grid'); g.style.setProperty('--cols',cols); g.style.setProperty('--rows',rows); }
+    var g=$('grid'); g.style.setProperty('--cols',cols); g.style.setProperty('--rows',rows); requestAnimationFrame(sizeIcons); }
   window.addEventListener('resize',function(){ if(ST&&ST.meta&&ST.meta.deck) layoutGrid(ST.meta.deck.length); });
 
   function render(){

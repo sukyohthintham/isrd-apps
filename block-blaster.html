@@ -272,34 +272,41 @@
     p.shape.forEach(function(q){ var r=r0+q[0],c=c0+q[1]; if(r>=0&&c>=0&&r<N&&c<N) cells[r][c].classList.add(ok?'ghost':'ghostbad'); }); }
   var g=$('grid');
 
-  // --- drag state (lift piece from tray, follow finger, drop on board) ---
-  var drag=null;
-  function buildFloat(p){ var d=dims(p.shape),CELL=22,set={}; p.shape.forEach(function(q){set[q[0]+'_'+q[1]]=1;});
+  // --- drag state: block snaps onto the exact board cells it will land in, lifted above the finger ---
+  var drag=null, LIFT_CELLS=1.0;
+  function boardGeom(){ var rc=$('grid').getBoundingClientRect(); var pad=5,gap=3; var inner=rc.width-pad*2;
+    var step=(inner+gap)/N, cellW=(inner-(N-1)*gap)/N; return {step:step,cellW:cellW,gap:gap}; }
+  function liftPx(){ return boardGeom().step*LIFT_CELLS; }
+  function buildFloat(p){ var d=dims(p.shape),set={},g=boardGeom(),CELL=g.cellW; p.shape.forEach(function(q){set[q[0]+'_'+q[1]]=1;});
     var el=document.createElement('div'); el.className='floatpiece';
-    var pg=document.createElement('div'); pg.style.display='grid'; pg.style.gap='3px';
+    var pg=document.createElement('div'); pg.style.display='grid'; pg.style.gap=g.gap+'px';
     pg.style.gridTemplateColumns='repeat('+d.w+','+CELL+'px)'; pg.style.gridTemplateRows='repeat('+d.h+','+CELL+'px)';
     for(var r=0;r<d.h;r++)for(var c=0;c<d.w;c++){ var cc=document.createElement('div'); cc.style.borderRadius='5px';
-      if(set[r+'_'+c]){ cc.style.background=p.color; cc.style.boxShadow='inset 0 2px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(0,0,0,.4)'; } pg.appendChild(cc); }
+      if(set[r+'_'+c]){ cc.style.background=p.color; cc.style.boxShadow='inset 0 2px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(0,0,0,.4)'; } pg.appendChild(cc); }
     el.appendChild(pg); document.body.appendChild(el); return el; }
-  function moveFloat(x,y){ if(drag&&drag.float){ drag.float.style.left=x+'px'; drag.float.style.top=(y-50)+'px'; } }
-  function anchorFromXY(x,y){ var cc=cellFromXY(x,y); if(!cc||sel<0)return null; var d=dims(hand[sel].shape);
+  // map finger -> anchor, sampling a point LIFTED above the finger so the block sits above it
+  function anchorFromXY(x,y){ if(sel<0)return null; var cc=cellFromXY(x,y-liftPx()); if(!cc)return null; var d=dims(hand[sel].shape);
     var r=cc.r-(d.h-1), c=cc.c-Math.floor((d.w-1)/2);
     r=Math.max(0,Math.min(r,N-d.h)); c=Math.max(0,Math.min(c,N-d.w)); return {r:r,c:c}; }
+  function snapFloat(a){ if(!drag||!drag.float||sel<0)return; var d=dims(hand[sel].shape);
+    var r1=cells[a.r][a.c].getBoundingClientRect(), r2=cells[a.r+d.h-1][a.c+d.w-1].getBoundingClientRect();
+    drag.float.style.left=((r1.left+r2.right)/2)+'px'; drag.float.style.top=((r1.top+r2.bottom)/2)+'px';
+    drag.float.style.opacity=canPlace(hand[sel].shape,a.r,a.c)?'0.92':'0.38'; }
+  function floatFollow(x,y){ if(drag&&drag.float){ drag.float.style.left=x+'px'; drag.float.style.top=(y-liftPx())+'px'; drag.float.style.opacity='0.92'; } }
+  function updateDrag(x,y){ if(!drag)return null; var a=anchorFromXY(x,y);
+    if(a){ showGhost(a.r,a.c); snapFloat(a); } else { clearGhost(); floatFollow(x,y); } return a; }
 
   function onPieceDown(e){ var idx=+this.dataset.i; if(over||hand[idx].used)return; e.preventDefault();
     sel=idx;
     [].forEach.call($('tray').children,function(x,j){ x.classList.toggle('sel',j===idx); x.classList.toggle('drag',j===idx); });
     drag={idx:idx,moved:false,sx:e.clientX,sy:e.clientY,float:buildFloat(hand[idx])};
-    moveFloat(e.clientX,e.clientY);
-    var a=anchorFromXY(e.clientX,e.clientY); if(a)showGhost(a.r,a.c); else clearGhost(); }
+    updateDrag(e.clientX,e.clientY); }
   function onWinMove(e){ if(!drag)return; e.preventDefault();
     if(Math.abs(e.clientX-drag.sx)>5||Math.abs(e.clientY-drag.sy)>5) drag.moved=true;
-    moveFloat(e.clientX,e.clientY);
-    var a=anchorFromXY(e.clientX,e.clientY); if(a)showGhost(a.r,a.c); else clearGhost(); }
+    updateDrag(e.clientX,e.clientY); }
   function endDrag(){ if(drag&&drag.float&&drag.float.parentNode) drag.float.parentNode.removeChild(drag.float); drag=null; }
-  function onWinUp(e){ if(!drag)return; var d=drag, x=e.clientX, y=e.clientY;
-    var onBoard=!!cellFromXY(x,y), a=anchorFromXY(x,y); endDrag(); clearGhost();
-    if(onBoard&&a){ if(!place(d.idx,a.r,a.c)){ toast('วางตรงนี้ไม่ได้'); drawTray(); } }
+  function onWinUp(e){ if(!drag)return; var d=drag, a=anchorFromXY(e.clientX,e.clientY); endDrag(); clearGhost();
+    if(a){ if(!place(d.idx,a.r,a.c)){ toast('วางตรงนี้ไม่ได้'); drawTray(); } }
     else if(d.moved){ sel=-1; drawTray(); }   // dragged off board → cancel
     else { drawTray(); }                        // plain tap → keep selected as fallback
   }

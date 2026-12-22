@@ -89,6 +89,47 @@
   .rcode{font-size:20px; color:var(--gold); letter-spacing:3px; margin:8px 0;}
   @media(max-width:620px){ .top h1{font-size:14px;} .back .bx{font-size:15px;} }
   @media(max-height:700px){ .top .sub{display:none;} }
+  /* ===== profile / league (v2) ===== */
+  .prof{display:flex; align-items:center; gap:10px; background:#0c1120; border:3px solid var(--line); border-radius:12px; padding:10px; margin-bottom:12px; text-align:left;}
+  .av{width:52px; height:52px; border-radius:50%; border:3px solid var(--gold); background:#1b2440; flex:none; overflow:hidden; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative;}
+  .av img{width:100%; height:100%; object-fit:cover; display:block;}
+  .av .ph{font-size:24px;} .av .cam{position:absolute; right:-2px; bottom:-2px; font-size:10px; background:#000; border-radius:50%; padding:2px;}
+  .av.sm{width:30px; height:30px; border-width:2px;} .av.sm .ph{font-size:14px;} .av.sm .cam{display:none;}
+  .av.xs{width:22px; height:22px; border-width:2px;} .av.xs .ph{font-size:11px;} .av.xs .cam{display:none;}
+  .prof .pinfo{flex:1; min-width:0;}
+  .prof .pn{font-size:10px; color:var(--ink); word-break:break-word;}
+  .prof .ttl{font-size:7px; color:var(--gold); margin-top:3px;}
+  .chips{display:flex; gap:4px; flex-wrap:wrap; margin-top:5px;}
+  .chip{font-size:7px; color:var(--dim); background:#131a2e; border:2px solid var(--line); border-radius:20px; padding:3px 7px; line-height:1.4;}
+  .chip b{color:var(--ink);} .chip.w b{color:var(--green);} .chip.l b{color:var(--p1);} .chip.s b{color:var(--gold);}
+  .idbox{display:flex; align-items:center; gap:6px; font-size:7px; color:var(--dim); margin:4px 0 12px; justify-content:center; flex-wrap:wrap;}
+  .idbox code{color:var(--gold); background:#0c1120; border:2px solid var(--line); border-radius:6px; padding:3px 6px; letter-spacing:1px;}
+  .idbox button{font-family:inherit; font-size:7px; padding:4px 7px; border-radius:6px; border:2px solid #000; background:#1b2440; color:var(--dim); cursor:pointer;}
+  .lbtn-row{display:flex; gap:8px; margin-top:10px;}
+  /* leaderboard overlay */
+  .lbmodal{max-width:440px; border-color:var(--p2); box-shadow:0 0 40px rgba(57,160,255,.3); max-height:88dvh; overflow:auto;}
+  .lbtabs{display:flex; gap:6px; justify-content:center; margin:10px 0 14px;}
+  .lbtabs button{font-family:inherit; font-size:8px; padding:7px 10px; border-radius:9px; border:3px solid #000; background:#1b2440; color:#fff; box-shadow:0 3px 0 #000; cursor:pointer;}
+  .lbtabs button.on{background:var(--p2); color:#fff;}
+  .lbtable{width:100%; border-collapse:collapse; font-size:8px;}
+  .lbtable th{color:var(--dim); font-weight:normal; font-size:7px; padding:4px 3px; text-align:center; border-bottom:2px solid var(--line);}
+  .lbtable td{padding:6px 3px; border-bottom:1px solid var(--line); text-align:center; vertical-align:middle;}
+  .lbtable td.nm{text-align:left;}
+  .lbtable .nmwrap{display:flex; align-items:center; gap:6px;}
+  .lbtable .rk{font-size:10px; color:var(--gold); width:22px;}
+  .lbtable tr.me{background:rgba(255,204,26,.1);}
+  .lbtable .pts{font-size:11px; color:var(--gold);}
+  .lbtable .wr{color:var(--green);}
+  .lbempty{font-size:9px; color:var(--dim); padding:24px 0; line-height:2;}
+  /* taunt bar + bubble */
+  .taunts{display:flex; gap:5px; justify-content:center; flex-wrap:wrap; margin:4px 0 2px;}
+  .taunts button{font-family:inherit; font-size:14px; padding:5px 8px; border-radius:9px; border:2px solid #000; background:#1b2440; box-shadow:0 2px 0 #000; cursor:pointer; line-height:1;}
+  .taunts button:active{transform:translateY(2px); box-shadow:none;}
+  .taunts button.txt{font-size:7px; color:#ffe6a0;}
+  .tbubble{position:absolute; left:50%; top:-14px; transform:translateX(-50%); z-index:25; background:var(--gold); color:#000; border:3px solid #000; border-radius:14px; padding:7px 10px; font-size:13px; white-space:nowrap; box-shadow:0 4px 0 #000; animation:tpop 2.4s ease forwards; pointer-events:none;}
+  .tbubble .tt{font-size:7px; display:block; margin-top:2px; color:#5a3d00;}
+  @keyframes tpop{0%{transform:translateX(-50%) scale(0); opacity:0;} 12%{transform:translateX(-50%) scale(1.15); opacity:1;} 22%{transform:translateX(-50%) scale(1);} 80%{opacity:1; transform:translateX(-50%) translateY(0);} 100%{opacity:0; transform:translateX(-50%) translateY(-18px);}}
+  .streak-badge{color:var(--gold); font-size:7px;}
 </style>
 </head>
 <body>
@@ -99,12 +140,27 @@
   <div id="lobby">
     <div class="lcard" id="lcMain">
       <h2>เล่นกับเพื่อนออนไลน์</h2>
-      <div class="fld"><label>ชื่อของคุณ</label><input id="pname" maxlength="10" placeholder="ใส่ชื่อ"></div>
+      <div class="prof">
+        <div class="av" id="myAv" title="แตะเพื่อเปลี่ยนรูป"><span class="ph">🧑</span><span class="cam">📷</span></div>
+        <div class="pinfo">
+          <div class="ttl" id="myTitle">มือใหม่หัดจับ</div>
+          <div class="chips" id="myChips"><span class="chip">ยังไม่มีสถิติ</span></div>
+        </div>
+      </div>
+      <div class="fld"><label>ชื่อของคุณ (แก้ได้ตลอด)</label><input id="pname" maxlength="10" placeholder="ใส่ชื่อ"></div>
+      <div class="idbox">
+        ID: <code id="myId">—</code>
+        <button id="btnCopyId">📋 ก๊อป ID</button>
+        <button id="btnUseId">🔑 เข้าด้วย ID อื่น</button>
+      </div>
+      <div class="fld hide" id="useIdFld"><label>วาง ID เดิม (ก๊อปมาจากเครื่องอื่น) = เป็นคนเดิม</label><input id="useIdInput" placeholder="เช่น u8x3k2a1" maxlength="24"><button class="btn sm" id="btnUseIdGo" style="margin-top:8px;width:100%">↩ เข้าด้วย ID นี้</button></div>
       <button class="btn g" id="btnCreate">➕ สร้างห้อง</button>
       <div class="orline">— หรือ —</div>
       <div class="fld"><label>รหัสห้อง (4 หลัก)</label><input id="joinCode" inputmode="numeric" maxlength="4" placeholder="เช่น 1234"></div>
       <button class="btn" id="btnJoin">🚪 เข้าห้อง</button>
       <div class="err" id="lerr"></div>
+      <div class="lbtn-row"><button class="btn gold" id="btnBoard">🏆 อันดับสัปดาห์นี้</button></div>
+      <input type="file" id="avFile" accept="image/*" style="display:none">
     </div>
     <div class="lcard hide" id="lcWait">
       <h2>ห้องของคุณ</h2>
@@ -133,12 +189,13 @@
   <!-- ===== GAME ===== -->
   <div id="game" class="hide" style="flex:1;display:flex;flex-direction:column;min-height:0">
     <div class="board">
-      <div class="pcard p1" id="pc0"><div class="turnflag" id="tf0">ตาเล่น</div><div class="pname" id="nm0">ผู้เล่น 1</div><div class="pstat"><div class="n" id="pr0">0</div><div class="l">คู่</div></div></div>
+      <div class="pcard p1" id="pc0"><div class="turnflag" id="tf0">ตาเล่น</div><div class="av sm" id="av0" style="margin:0 auto 4px"><span class="ph">🧑</span></div><div class="pname" id="nm0">ผู้เล่น 1</div><div class="pstat"><div class="n" id="pr0">0</div><div class="l">คู่</div></div></div>
       <div class="vs">VS</div>
-      <div class="pcard p2" id="pc1"><div class="turnflag" id="tf1">ตาเล่น</div><div class="pname" id="nm1">ผู้เล่น 2</div><div class="pstat"><div class="n" id="pr1">0</div><div class="l">คู่</div></div></div>
+      <div class="pcard p2" id="pc1"><div class="turnflag" id="tf1">ตาเล่น</div><div class="av sm" id="av1" style="margin:0 auto 4px"><span class="ph">🧑</span></div><div class="pname" id="nm1">ผู้เล่น 2</div><div class="pstat"><div class="n" id="pr1">0</div><div class="l">คู่</div></div></div>
     </div>
     <div class="status" id="gstatus"></div>
     <div class="grid" id="grid"></div>
+    <div class="taunts" id="taunts"></div>
     <div class="ctrl">
       <button class="btn ghost sm" id="btnSound">SOUND: ON</button>
       <button class="btn red sm" id="btnQuit">ออกห้อง</button>
@@ -152,6 +209,12 @@
   <div class="res" id="mres"></div>
   <button class="btn gold" id="mAgain">เล่นอีกครั้ง</button>
   <button class="btn ghost sm" id="mLeave" style="margin-top:10px">ออกจากห้อง</button>
+</div></div>
+<div class="ov" id="lbov"><div class="modal lbmodal">
+  <div class="trophy">🏆</div><h2 id="lbtitle">อันดับสัปดาห์นี้</h2>
+  <div class="lbtabs" id="lbtabs"><button data-sc="week" class="on">สัปดาห์นี้</button><button data-sc="all">ตลอดกาล</button></div>
+  <div id="lbbody"></div>
+  <button class="btn ghost sm" id="lbClose" style="margin-top:14px">ปิด</button>
 </div></div>
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -183,6 +246,117 @@ var CARD_POOL=/*__CARDS__*/[{"id":"NTPO0025WH00FF","src":"data:image/png;base64,
   var uid=localStorage.getItem('isrdm_uid'); if(!uid){ uid='u'+Math.random().toString(36).slice(2,10); localStorage.setItem('isrdm_uid',uid); }
   $('pname').value=localStorage.getItem('isrdm_name')||'';
 
+  // ===== ARCADE: shared profile / league (v2) =====
+  var USERS=db.ref('isrdarcade/users');
+  var myRef=USERS.child(uid), myProf={};
+  function weekKey(dt){ var d=dt?new Date(dt):new Date();
+    var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); var day=t.getUTCDay()||7;
+    t.setUTCDate(t.getUTCDate()+4-day); var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+    var wk=Math.ceil((((t-ys)/86400000)+1)/7); return t.getUTCFullYear()+'-W'+(wk<10?'0':'')+wk; }
+  function myAvatar(){ return localStorage.getItem('isrdm_av')||''; }
+  function avHtml(url,ph){ return url?'<img src="'+url+'" alt="">':'<span class="ph">'+(ph||'🧑')+'</span>'; }
+  function setAv(el,url){ if(!el)return; var cam=el.id==='myAv'?'<span class="cam">📷</span>':''; el.innerHTML=avHtml(url)+cam; }
+  function titleFor(m){ m=m||{}; var g=m.games||0,w=m.wins||0,wr=g?Math.round(w/g*100):0;
+    if(g<3)return 'มือใหม่หัดจับ'; if(g>=10&&wr>=70)return '👑 เซียนจับคู่';
+    if(wr>=55)return '🔥 มือโปร'; if(wr>=40)return '⚔️ นักสู้'; return '🧩 มือสมัครเล่น'; }
+  function renderMyStats(){
+    var m=(myProf&&myProf.match)||{}, wk=weekKey(), w=(m.weekly&&m.weekly[wk])||{};
+    var g=m.games||0,win=m.wins||0,lo=m.losses||0,wr=g?Math.round(win/g*100):0;
+    if($('myTitle'))$('myTitle').textContent=titleFor(m);
+    var c=$('myChips'); if(!c)return;
+    if(!g){ c.innerHTML='<span class="chip">ยังไม่มีสถิติ — เล่นเลย!</span>'; return; }
+    c.innerHTML='<span class="chip">เล่น <b>'+g+'</b></span>'+
+      '<span class="chip w">ชนะ <b>'+win+'</b></span>'+
+      '<span class="chip l">แพ้ <b>'+lo+'</b></span>'+
+      '<span class="chip">%ชนะ <b>'+wr+'%</b></span>'+
+      ((m.streak||0)>1?'<span class="chip s">🔥 ติด <b>'+m.streak+'</b></span>':'')+
+      '<span class="chip">สัปดาห์นี้ <b>'+(w.pts||0)+'</b> แต้ม</span>';
+  }
+  function loadProfile(){ myRef.once('value').then(function(s){ myProf=s.val()||{};
+    if(myProf.name && !localStorage.getItem('isrdm_name')){ localStorage.setItem('isrdm_name',myProf.name); $('pname').value=myProf.name; }
+    if(myProf.avatar){ localStorage.setItem('isrdm_av',myProf.avatar); }
+    if($('myId'))$('myId').textContent=uid; setAv($('myAv'),myAvatar()); renderMyStats();
+    myRef.update({ lastSeen:Date.now() });
+  }); }
+  loadProfile();
+
+  // name edit -> save to profile
+  $('pname').addEventListener('change',function(){ var nm=(this.value||'').trim().slice(0,10); if(nm){ localStorage.setItem('isrdm_name',nm); myRef.update({name:nm,lastSeen:Date.now()}); } });
+
+  // avatar upload (resize 96px, jpeg)
+  $('myAv').addEventListener('click',function(){ $('avFile').click(); });
+  $('avFile').addEventListener('change',function(){ var f=this.files&&this.files[0]; this.value=''; if(!f)return;
+    var r=new FileReader(); r.onload=function(){ var img=new Image(); img.onload=function(){
+      var S=96,c=document.createElement('canvas'); c.width=S;c.height=S; var x=c.getContext('2d');
+      var mn=Math.min(img.width,img.height),sx=(img.width-mn)/2,sy=(img.height-mn)/2;
+      x.drawImage(img,sx,sy,mn,mn,0,0,S,S); var url=c.toDataURL('image/jpeg',0.7);
+      if(url.length>60000)url=c.toDataURL('image/jpeg',0.45);
+      localStorage.setItem('isrdm_av',url); setAv($('myAv'),url); myRef.update({avatar:url}); toast('เปลี่ยนรูปโปรไฟล์แล้ว');
+    }; img.src=r.result; }; r.readAsDataURL(f); });
+
+  // ID copy / switch (cross-device identity)
+  $('btnCopyId').addEventListener('click',function(){ try{navigator.clipboard.writeText(uid);}catch(e){} toast('ก๊อป ID แล้ว:\n'+uid); });
+  $('btnUseId').addEventListener('click',function(){ $('useIdFld').classList.toggle('hide'); });
+  $('btnUseIdGo').addEventListener('click',function(){ var v=($('useIdInput').value||'').trim();
+    if(!/^[A-Za-z0-9_]{3,24}$/.test(v)){ toast('ID ไม่ถูกต้อง'); return; }
+    uid=v; localStorage.setItem('isrdm_uid',uid); localStorage.removeItem('isrdm_name'); localStorage.removeItem('isrdm_av');
+    myRef=USERS.child(uid); myRef.once('value').then(function(s){ myProf=s.val()||{};
+      if(myProf.name){ localStorage.setItem('isrdm_name',myProf.name); $('pname').value=myProf.name; }
+      if(myProf.avatar) localStorage.setItem('isrdm_av',myProf.avatar);
+      $('myId').textContent=uid; setAv($('myAv'),myAvatar()); renderMyStats();
+      $('useIdFld').classList.add('hide'); toast('เข้าด้วย ID เดิมแล้ว ✓'); }); });
+
+  // ===== leaderboard =====
+  var lbScope='week', lbData=null;
+  $('btnBoard').addEventListener('click',function(){ $('lbov').classList.add('show'); $('lbbody').innerHTML='<div class="lbempty">กำลังโหลด...</div>'; USERS.once('value').then(function(s){ lbData=s.val()||{}; renderBoard(); }); });
+  $('lbClose').addEventListener('click',function(){ $('lbov').classList.remove('show'); });
+  $('lbtabs').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b)return; lbScope=b.dataset.sc; [].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);}); renderBoard(); });
+  function renderBoard(){ if($('lbtitle'))$('lbtitle').textContent=lbScope==='week'?'อันดับสัปดาห์นี้':'อันดับตลอดกาล';
+    var wk=weekKey(), rows=[];
+    for(var id in (lbData||{})){ var u=lbData[id]||{}, m=u.match||{}; var st=lbScope==='week'?((m.weekly&&m.weekly[wk])||null):m;
+      if(!st||!(st.games||st.pts))continue; var g=st.games||0,w=st.wins||0,l=st.losses||0,pts=st.pts||0,wr=g?Math.round(w/g*100):0;
+      rows.push({id:id,name:u.name||'ผู้เล่น',av:u.avatar||'',g:g,w:w,l:l,pts:pts,wr:wr}); }
+    rows.sort(function(a,b){ return b.pts-a.pts || b.wr-a.wr || b.g-a.g; });
+    if(!rows.length){ $('lbbody').innerHTML='<div class="lbempty">ยังไม่มีใครเล่น'+(lbScope==='week'?'สัปดาห์นี้':'')+'<br>ชวนเพื่อนมาแข่งเลย! 🎮</div>'; return; }
+    var h='<table class="lbtable"><tr><th>#</th><th>ผู้เล่น</th><th>แต้ม</th><th>ช-พ</th><th>%</th></tr>';
+    rows.forEach(function(r,i){ var crown=i===0?'👑':''; var me=r.id===uid;
+      h+='<tr'+(me?' class="me"':'')+'><td class="rk">'+(crown||(i+1))+'</td><td class="nm"><div class="nmwrap"><div class="av xs">'+avHtml(r.av)+'</div><span>'+esc(r.name)+(me?' (คุณ)':'')+'</span></div></td><td class="pts">'+r.pts+'</td><td>'+r.w+'-'+r.l+'</td><td class="wr">'+r.wr+'%</td></tr>'; });
+    $('lbbody').innerHTML=h+'</table>';
+  }
+
+  // ===== taunts =====
+  var TAUNTS=[{e:'😎',t:'ง่ายจัง'},{e:'🐢',t:'ช้าไปป่าว'},{e:'🔥',t:'มาเลย!'},{e:'😏',t:'จับคู่สิ'},{e:'🍀',t:'โชคดีไป'},{e:'😂',t:'5555'},{e:'👑',t:'ข้าคือราชา'},{e:'😤',t:'เอาคืนแน่'},{e:'🤝',t:'สูสี'},{e:'💪',t:'สู้ๆ'}];
+  function buildTaunts(){ var el=$('taunts'); if(!el||el.dataset.built)return; el.dataset.built='1';
+    TAUNTS.forEach(function(t){ var b=document.createElement('button'); b.textContent=t.e; b.title=t.t; b.addEventListener('click',function(){ sendTaunt(t.e+' '+t.t); }); el.appendChild(b); }); }
+  var tauntCd=0;
+  function sendTaunt(txt){ if(!roomRef||MYSLOT<0)return; var now=Date.now(); if(now-tauntCd<800)return; tauntCd=now; roomRef.child('taunt').set({by:MYSLOT,txt:txt,t:now}); }
+  var lastTaunt=0;
+  function showTaunt(){ if(!ST||!ST.taunt)return; var tt=ST.taunt; if(!tt.t||tt.t<=lastTaunt)return; lastTaunt=tt.t;
+    var pc=tt.by===0?$('pc0'):$('pc1'); if(!pc)return; var b=document.createElement('div'); b.className='tbubble'; b.textContent=tt.txt; pc.appendChild(b);
+    try{beep(540,.07,'square',.04);}catch(e){} setTimeout(function(){ if(b.parentNode)b.parentNode.removeChild(b); },2500); }
+
+  // ===== record result (host writes both players once) =====
+  function maybeRecord(){ if(!isHost()||!ST||!ST.meta||ST.meta.phase!=='over'||ST.meta.statsRecorded)return;
+    var p=ST.players||{}; if(!p[0]||!p[1]||!p[0].uid||!p[1].uid)return;
+    roomRef.child('meta/statsRecorded').transaction(function(c){ return c?undefined:true; },function(err,ok){ if(err||!ok)return; writeResults(); }); }
+  function writeResults(){ var p=ST.players||{}, win=ST.meta.winner, wk=weekKey();
+    [0,1].forEach(function(slot){ var me=p[slot], opp=p[slot===0?1:0]; if(!me||!me.uid)return;
+      var res=(win==null||win<0)?'tie':(win===slot?'win':'loss');
+      USERS.child(me.uid).child('match').transaction(function(m){ m=m||{};
+        m.games=(m.games||0)+1;
+        if(res==='win'){ m.wins=(m.wins||0)+1; m.pts=(m.pts||0)+3; m.streak=(m.streak||0)+1; if(m.streak>(m.bestStreak||0))m.bestStreak=m.streak; }
+        else if(res==='tie'){ m.ties=(m.ties||0)+1; m.pts=(m.pts||0)+1; }
+        else { m.losses=(m.losses||0)+1; m.streak=0; }
+        m.weekly=m.weekly||{}; var w=m.weekly[wk]||{games:0,wins:0,losses:0,ties:0,pts:0};
+        w.games++; if(res==='win'){w.wins++;w.pts+=3;} else if(res==='tie'){w.ties++;w.pts+=1;} else {w.losses++;} m.weekly[wk]=w;
+        if(opp&&opp.uid){ m.h2h=m.h2h||{}; var hh=m.h2h[opp.uid]||{w:0,l:0,t:0}; if(res==='win')hh.w++; else if(res==='loss')hh.l++; else hh.t++; m.h2h[opp.uid]=hh; }
+        return m;
+      }); });
+    setTimeout(function(){ myRef.once('value').then(function(s){ myProf=s.val()||{}; renderMyStats(); }); },700);
+  }
+  function h2hLine(){ var p=ST.players||{}; var opp=p[MYSLOT===0?1:0]; if(!opp||!opp.uid||!myProf.match||!myProf.match.h2h)return '';
+    var h=myProf.match.h2h[opp.uid]; if(!h)return ''; return 'เจอ '+esc(opp.name||'คู่แข่ง')+' มา '+(h.w+h.l+h.t)+' ครั้ง · คุณ '+h.w+'-'+h.l+(h.t?'-'+h.t:''); }
+
   var sound=true, AC=null;
   function beep(f,d,t,g){ if(!sound)return; try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
     var o=AC.createOscillator(),a=AC.createGain(); o.type=t||'square'; o.frequency.value=f; o.connect(a); a.connect(AC.destination);
@@ -206,7 +380,8 @@ var CARD_POOL=/*__CARDS__*/[{"id":"NTPO0025WH00FF","src":"data:image/png;base64,
     var nm=myName(); localStorage.setItem('isrdm_name',nm);
     var code=(''+Math.floor(1000+Math.random()*9000));
     roomCode=code; roomRef=db.ref('isrdmatch/rooms/'+code);
-    var init={ meta:{host:uid,phase:'lobby',diff:16,turnSecs:20,created:Date.now()}, players:{0:{uid:uid,name:nm,pairs:0,ms:0}} };
+    myRef.update({name:nm,lastSeen:Date.now()});
+    var init={ meta:{host:uid,phase:'lobby',diff:16,turnSecs:20,created:Date.now()}, players:{0:{uid:uid,name:nm,pairs:0,ms:0,av:myAvatar()}} };
     roomRef.set(init).then(function(){ MYSLOT=0; watchRoom(); showWait(); });
   });
   $('btnJoin').addEventListener('click',function(){
@@ -223,7 +398,8 @@ var CARD_POOL=/*__CARDS__*/[{"id":"NTPO0025WH00FF","src":"data:image/png;base64,
         mine=1;
       }
       roomCode=code; roomRef=db.ref('isrdmatch/rooms/'+code); MYSLOT=mine;
-      roomRef.child('players/'+mine).update({uid:uid,name:nm,pairs:(mine===1?0:(p[mine]?p[mine].pairs:0)),ms:0}).then(function(){ watchRoom(); showWait(); });
+      myRef.update({name:nm,lastSeen:Date.now()});
+      roomRef.child('players/'+mine).update({uid:uid,name:nm,pairs:(mine===1?0:(p[mine]?p[mine].pairs:0)),ms:0,av:myAvatar()}).then(function(){ watchRoom(); showWait(); });
     });
   });
   function leaveRoom(){
@@ -266,21 +442,31 @@ var CARD_POOL=/*__CARDS__*/[{"id":"NTPO0025WH00FF","src":"data:image/png;base64,
       'meta/phase':'playing','meta/diff':n,'meta/turnSecs':timeSel,
       'meta/deck':cards,'meta/up':null,'meta/matched':null,'meta/turn':0,
       'meta/deadline':Date.now()+timeSel*1000,'meta/turnStart':Date.now(),
-      'meta/winner':null,'meta/reason':null,
+      'meta/winner':null,'meta/reason':null,'meta/statsRecorded':null,'taunt':null,
       'players/0/pairs':0,'players/0/ms':0,'players/1/pairs':0,'players/1/ms':0
     });
   }
 
   // ---------- watch ----------
+  var overReloaded=false;
   function watchRoom(){
+    lastTaunt=Date.now(); buildTaunts();
     roomRef.on('value',function(s){
       ST=s.val();
       if(!ST){ toast('ห้องถูกปิดแล้ว'); leaveRoom(); return; }
       render();
-      if(isHost()) hostTick();
+      // avatars + taunt bar + incoming taunt
+      var pp=ST.players||{}; setAv($('av0'),(pp[0]&&pp[0].av)||''); setAv($('av1'),(pp[1]&&pp[1].av)||'');
+      if($('taunts')) $('taunts').style.display=(ST.meta&&ST.meta.phase==='playing')?'flex':'none';
+      showTaunt();
+      if(isHost()){ hostTick(); maybeRecord(); }
+      // refresh my stats once when a game ends (host + non-host)
+      if(ST.meta&&ST.meta.phase==='over'){ if(!overReloaded){ overReloaded=true;
+          setTimeout(function(){ myRef.once('value').then(function(s2){ myProf=s2.val()||{}; renderMyStats(); if($('ov').classList.contains('show'))showOver(); }); },1100);
+        } } else overReloaded=false;
     });
     if(hostTimer) clearInterval(hostTimer);
-    hostTimer=setInterval(function(){ if(isHost()) hostTick(); },500);
+    hostTimer=setInterval(function(){ if(isHost()){ hostTick(); maybeRecord(); } },500);
   }
 
   // id -> card pool lookup
@@ -428,7 +614,10 @@ var CARD_POOL=/*__CARDS__*/[{"id":"NTPO0025WH00FF","src":"data:image/png;base64,
     var tr=$('mtrophy'), mt=$('mtitle');
     if(m.winner<0||m.winner==null){ tr.textContent='🤝'; mt.textContent='เสมอ!'; }
     else{ tr.textContent='🏆'; mt.textContent=(m.winner===0?n0:n1)+' ชนะ!'; if(overShown!==key) sWin(); }
-    $('mres').innerHTML='<b class="p1">'+esc(n0)+'</b> — '+((p[0]&&p[0].pairs)||0)+' คู่<br><b class="p2">'+esc(n1)+'</b> — '+((p[1]&&p[1].pairs)||0)+' คู่'+(m.reason?'<br><span style="color:#8da0c8">'+m.reason+'</span>':'');
+    var hh=h2hLine(); var mm=(myProf&&myProf.match)||{};
+    var winMe=(m.winner===MYSLOT); var meNote = (m.winner!=null&&m.winner>=0)? (winMe?('🎉 คุณได้ +3 แต้ม'+((mm.streak||0)>1?' · 🔥 ชนะติด '+mm.streak:'')):'เก็บแต้มรอบหน้านะ 💪') : '🤝 ได้คนละ 1 แต้ม';
+    $('mres').innerHTML='<b class="p1">'+esc(n0)+'</b> — '+((p[0]&&p[0].pairs)||0)+' คู่<br><b class="p2">'+esc(n1)+'</b> — '+((p[1]&&p[1].pairs)||0)+' คู่'+(m.reason?'<br><span style="color:#8da0c8">'+m.reason+'</span>':'')+
+      '<br><span style="color:var(--gold)">'+meNote+'</span>'+(hh?'<br><span style="color:#8da0c8;font-size:8px">'+hh+'</span>':'');
     $('mAgain').style.display=isHost()?'block':'none';
     $('ov').classList.add('show'); overShown=key;
   }

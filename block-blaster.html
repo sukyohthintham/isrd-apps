@@ -53,12 +53,14 @@
   @keyframes flash{50%{background:#fff;}}
   /* tray */
   .tray{display:flex; gap:8px; justify-content:center; align-items:center; margin:7px 0; min-height:70px;}
-  .piece{background:var(--panel); border:3px solid var(--line); border-radius:10px; padding:7px; cursor:pointer; transition:.1s; display:flex; align-items:center; justify-content:center;}
+  .piece{background:var(--panel); border:3px solid var(--line); border-radius:10px; padding:7px; cursor:grab; transition:border-color .1s,box-shadow .1s,transform .1s; display:flex; align-items:center; justify-content:center; touch-action:none;}
   .piece.sel{border-color:var(--gold); box-shadow:0 0 14px rgba(255,204,26,.5); transform:translateY(-3px);}
+  .piece.drag{opacity:.35;}
   .piece.used{opacity:.18; pointer-events:none;}
   .pgrid{display:grid; gap:2px;}
   .pc{width:13px; height:13px; border-radius:3px;}
   .pc.e{background:transparent;}
+  .floatpiece{position:fixed; pointer-events:none; z-index:50; opacity:.92; transform:translate(-50%,-50%); filter:drop-shadow(0 5px 7px rgba(0,0,0,.65)); will-change:left,top;}
   .ctrl{display:flex; gap:6px; margin:4px 0 2px; justify-content:center; flex-wrap:wrap;}
   .hint{text-align:center; font-size:7px; color:var(--dim); min-height:10px; margin:2px 0;}
   /* overlay */
@@ -104,7 +106,7 @@
   </div>
 
   <div class="boardwrap"><div class="grid" id="grid"></div></div>
-  <div class="hint" id="hint">แตะเลือกบล็อก แล้วแตะช่องบนกระดานเพื่อวาง</div>
+  <div class="hint" id="hint">ลากบล็อกจากถาด ไปวางบนกระดานได้เลย 👆</div>
   <div class="tray" id="tray"></div>
 
   <div class="ctrl">
@@ -228,7 +230,7 @@
       var set={}; p.shape.forEach(function(q){ set[q[0]+'_'+q[1]]=1; });
       for(var r=0;r<d.h;r++)for(var c=0;c<d.w;c++){ var cc=document.createElement('div'); if(set[r+'_'+c]){ cc.className='pc'; cc.style.background=p.color; } else cc.className='pc e'; pg.appendChild(cc); }
       el.appendChild(pg);
-      el.addEventListener('click',function(){ var idx=+this.dataset.i; if(hand[idx].used)return; sel=(sel===idx?-1:idx); drawTray(); });
+      el.addEventListener('pointerdown',onPieceDown);
       t.appendChild(el); }); }
 
   function canPlace(shape,r0,c0){ for(var i=0;i<shape.length;i++){ var r=r0+shape[i][0],c=c0+shape[i][1]; if(r<0||c<0||r>=N||c>=N||board[r][c]) return false; } return true; }
@@ -261,7 +263,7 @@
     sClear(lines); toast('เคลียร์ '+lines+' แถว! +'+gained+(combo>1?' 🔥x'+combo:''));
   }
 
-  // ---- placement via grid tap/drag (rect hit-test, engine-agnostic) ----
+  // ---- placement: drag block from tray onto board (rect hit-test, engine-agnostic) ----
   function cellFromXY(x,y){ var g=$('grid'); var rc=g.getBoundingClientRect(); var pad=5,gap=3;
     var inner=rc.width-pad*2; var step=(inner+gap)/N; var cx=x-rc.left-pad, cy=y-rc.top-pad;
     var c=Math.floor(cx/step), r=Math.floor(cy/step); if(r<0||c<0||r>=N||c>=N)return null; return {r:r,c:c}; }
@@ -269,12 +271,49 @@
   function showGhost(r0,c0){ clearGhost(); if(sel<0)return; var p=hand[sel]; var ok=canPlace(p.shape,r0,c0);
     p.shape.forEach(function(q){ var r=r0+q[0],c=c0+q[1]; if(r>=0&&c>=0&&r<N&&c<N) cells[r][c].classList.add(ok?'ghost':'ghostbad'); }); }
   var g=$('grid');
-  function onMove(e){ if(sel<0||over)return; var pt=e.touches?e.touches[0]:e; var cc=cellFromXY(pt.clientX,pt.clientY); if(cc)showGhost(cc.r,cc.c); else clearGhost(); }
-  function onEnd(e){ if(sel<0||over)return; var pt=(e.changedTouches&&e.changedTouches[0])||e; var cc=cellFromXY(pt.clientX,pt.clientY); clearGhost();
+
+  // --- drag state (lift piece from tray, follow finger, drop on board) ---
+  var drag=null;
+  function buildFloat(p){ var d=dims(p.shape),CELL=22,set={}; p.shape.forEach(function(q){set[q[0]+'_'+q[1]]=1;});
+    var el=document.createElement('div'); el.className='floatpiece';
+    var pg=document.createElement('div'); pg.style.display='grid'; pg.style.gap='3px';
+    pg.style.gridTemplateColumns='repeat('+d.w+','+CELL+'px)'; pg.style.gridTemplateRows='repeat('+d.h+','+CELL+'px)';
+    for(var r=0;r<d.h;r++)for(var c=0;c<d.w;c++){ var cc=document.createElement('div'); cc.style.borderRadius='5px';
+      if(set[r+'_'+c]){ cc.style.background=p.color; cc.style.boxShadow='inset 0 2px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(0,0,0,.4)'; } pg.appendChild(cc); }
+    el.appendChild(pg); document.body.appendChild(el); return el; }
+  function moveFloat(x,y){ if(drag&&drag.float){ drag.float.style.left=x+'px'; drag.float.style.top=(y-50)+'px'; } }
+  function anchorFromXY(x,y){ var cc=cellFromXY(x,y); if(!cc||sel<0)return null; var d=dims(hand[sel].shape);
+    var r=cc.r-(d.h-1), c=cc.c-Math.floor((d.w-1)/2);
+    r=Math.max(0,Math.min(r,N-d.h)); c=Math.max(0,Math.min(c,N-d.w)); return {r:r,c:c}; }
+
+  function onPieceDown(e){ var idx=+this.dataset.i; if(over||hand[idx].used)return; e.preventDefault();
+    sel=idx;
+    [].forEach.call($('tray').children,function(x,j){ x.classList.toggle('sel',j===idx); x.classList.toggle('drag',j===idx); });
+    drag={idx:idx,moved:false,sx:e.clientX,sy:e.clientY,float:buildFloat(hand[idx])};
+    moveFloat(e.clientX,e.clientY);
+    var a=anchorFromXY(e.clientX,e.clientY); if(a)showGhost(a.r,a.c); else clearGhost(); }
+  function onWinMove(e){ if(!drag)return; e.preventDefault();
+    if(Math.abs(e.clientX-drag.sx)>5||Math.abs(e.clientY-drag.sy)>5) drag.moved=true;
+    moveFloat(e.clientX,e.clientY);
+    var a=anchorFromXY(e.clientX,e.clientY); if(a)showGhost(a.r,a.c); else clearGhost(); }
+  function endDrag(){ if(drag&&drag.float&&drag.float.parentNode) drag.float.parentNode.removeChild(drag.float); drag=null; }
+  function onWinUp(e){ if(!drag)return; var d=drag, x=e.clientX, y=e.clientY;
+    var onBoard=!!cellFromXY(x,y), a=anchorFromXY(x,y); endDrag(); clearGhost();
+    if(onBoard&&a){ if(!place(d.idx,a.r,a.c)){ toast('วางตรงนี้ไม่ได้'); drawTray(); } }
+    else if(d.moved){ sel=-1; drawTray(); }   // dragged off board → cancel
+    else { drawTray(); }                        // plain tap → keep selected as fallback
+  }
+  window.addEventListener('pointermove',onWinMove,{passive:false});
+  window.addEventListener('pointerup',onWinUp);
+  window.addEventListener('pointercancel',function(){ if(drag){ endDrag(); clearGhost(); sel=-1; drawTray(); } });
+
+  // fallback (desktop): tap a selected block, then tap a board cell to place
+  function onMove(e){ if(drag||sel<0||over)return; var cc=cellFromXY(e.clientX,e.clientY); if(cc)showGhost(cc.r,cc.c); else clearGhost(); }
+  function onEnd(e){ if(drag||sel<0||over)return; var cc=cellFromXY(e.clientX,e.clientY); clearGhost();
     if(cc){ if(!place(sel,cc.r,cc.c)) toast('วางตรงนี้ไม่ได้'); } }
   g.addEventListener('pointermove',onMove);
   g.addEventListener('pointerup',onEnd);
-  g.addEventListener('pointerleave',clearGhost);
+  g.addEventListener('pointerleave',function(){ if(!drag)clearGhost(); });
 
   function gameOver(){ if(over)return; over=true; sOver(); recordScore();
     $('oIcon').textContent='💥'; $('oTitle').textContent='เกมจบ!';

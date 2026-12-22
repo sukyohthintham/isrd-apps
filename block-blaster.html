@@ -148,11 +148,20 @@
 
   // ---- sound ----
   var sound=true, AC=null;
-  function beep(f,d,t,g){ if(!sound)return; try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  function ensureAudio(){ try{ if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==='suspended')AC.resume();
+    if(!AC._unlocked){ var b=AC.createBuffer(1,1,22050),s=AC.createBufferSource(); s.buffer=b; s.connect(AC.destination); s.start(0); AC._unlocked=true; } }catch(e){} }
+  // mobile browsers lock audio until a user gesture — unlock on first touch/click
+  ['pointerdown','touchstart','click'].forEach(function(ev){ document.addEventListener(ev,ensureAudio,{passive:true}); });
+  function beep(f,d,t,g){ if(!sound)return; ensureAudio(); if(!AC)return; try{
     var o=AC.createOscillator(),a=AC.createGain(); o.type=t||'square'; o.frequency.value=f; o.connect(a); a.connect(AC.destination);
     a.gain.setValueAtTime(g||.04,AC.currentTime); a.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+(d||.1)); o.start(); o.stop(AC.currentTime+(d||.1)); }catch(e){} }
-  function sPlace(){ beep(440,.05,'square',.04); }
-  function sClear(n){ [0,80,160,240].slice(0,Math.max(1,n)).forEach(function(t,i){ setTimeout(function(){beep(660+i*180,.12,'square',.05);},t); }); }
+  function sPlace(){ beep(420,.05,'square',.045); }
+  // เสียงได้คะแนน: ไล่โน้ตเมเจอร์พุ่งขึ้น (ยิ่งเคลียร์หลายแถวยิ่งยาว) + คอมโบมีเสียงพีคท้าย
+  function sClear(lines,combo){ var notes=[523,659,784,1047,1319,1568,2093];
+    var n=Math.min(2+(lines||1),notes.length);
+    for(var i=0;i<n;i++){ (function(i){ setTimeout(function(){ beep(notes[i],.14,'square',.06); },i*62); })(i); }
+    if(combo>1){ setTimeout(function(){ beep(2093,.1,'square',.055); setTimeout(function(){beep(2637,.22,'triangle',.06);},90); },n*62+40); } }
   function sOver(){ [0,140,280].forEach(function(t,i){ setTimeout(function(){beep([330,247,165][i],.2,'sawtooth',.05);},t); }); }
   $('btnSound').addEventListener('click',function(){ sound=!sound; this.textContent='SOUND: '+(sound?'ON':'OFF'); if(sound)beep(880,.06,'square',.04); });
 
@@ -260,7 +269,7 @@
     combo++;
     var gained=lines*10 + (lines-1)*5 + (combo>1?(combo-1)*5:0);
     score+=gained; $('score').textContent=score; $('combo').textContent=combo;
-    sClear(lines); toast('เคลียร์ '+lines+' แถว! +'+gained+(combo>1?' 🔥x'+combo:''));
+    sClear(lines,combo); toast('เคลียร์ '+lines+' แถว! +'+gained+(combo>1?' 🔥x'+combo:''));
   }
 
   // ---- placement: drag block from tray onto board (rect hit-test, engine-agnostic) ----

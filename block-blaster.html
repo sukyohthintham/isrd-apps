@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
+<title>ISRD Block Blaster</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#0a0e1a; --panel:#131a2e; --line:#243049; --ink:#eaf0ff; --dim:#8da0c8;
+    --red:#e23b3b; --blue:#2f6fe0; --gold:#ffcc1a; --green:#2bb14b; --cellbg:#0c1120; }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none;}
+  html,body{margin:0; height:100dvh; background:var(--bg); color:var(--ink); font-family:'Press Start 2P',system-ui,sans-serif;}
+  body{overflow:hidden; display:flex; flex-direction:column; align-items:center; padding:5px 7px;}
+  .wrap{width:100%; max-width:480px; flex:1; display:flex; flex-direction:column; min-height:0;}
+  .hide{display:none!important;}
+  .top{background:repeating-linear-gradient(135deg,var(--blue) 0 22px,#1b50a8 22px 44px);
+    border:4px solid #111; border-radius:14px; padding:7px 10px; text-align:center; box-shadow:0 6px 0 #000, inset 0 0 0 2px rgba(255,255,255,.1);}
+  .top h1{margin:0; font-size:15px; letter-spacing:1px; text-shadow:2px 2px 0 #000; color:#fff;}
+  button.btn{font-family:inherit; font-size:10px; padding:12px 14px; border-radius:10px; cursor:pointer;
+    border:3px solid #000; color:#fff; background:var(--blue); box-shadow:0 4px 0 #000; transition:.08s; width:100%;}
+  button.btn:active{transform:translateY(3px); box-shadow:0 1px 0 #000;}
+  button.btn.g{background:var(--green);} button.btn.gold{background:var(--gold); color:#000;}
+  button.btn.ghost{background:#1b2440; color:var(--dim);} button.btn.sm{font-size:8px; padding:9px 10px; width:auto;}
+  /* profile */
+  .prof{display:flex; align-items:center; gap:10px; background:var(--panel); border:3px solid var(--line); border-radius:12px; padding:8px 10px; margin:7px 0;}
+  .av{width:44px; height:44px; border-radius:50%; border:3px solid var(--gold); background:#1b2440; flex:none; overflow:hidden; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative;}
+  .av img{width:100%; height:100%; object-fit:cover;} .av .ph{font-size:20px;} .av .cam{position:absolute; right:-2px; bottom:-2px; font-size:9px; background:#000; border-radius:50%; padding:2px;}
+  .av.xs{width:22px; height:22px; border-width:2px;} .av.xs .ph{font-size:11px;} .av.xs .cam{display:none;}
+  .prof .pinfo{flex:1; min-width:0;}
+  .prof .pn{font-size:9px; color:var(--ink); display:flex; align-items:center; gap:6px;}
+  .prof .pn input{font-family:inherit; font-size:9px; background:transparent; border:none; border-bottom:2px solid var(--line); color:var(--ink); width:88px; padding:2px 0;}
+  .prof .pn input:focus{outline:none; border-color:var(--gold);}
+  .prof .sub{font-size:7px; color:var(--dim); margin-top:5px; line-height:1.6;}
+  .prof .sub b{color:var(--gold);}
+  .idrow{font-size:7px; color:var(--dim); margin-top:4px; display:flex; gap:5px; align-items:center; flex-wrap:wrap;}
+  .idrow code{color:var(--gold); background:var(--cellbg); border:1px solid var(--line); border-radius:5px; padding:2px 5px;}
+  .idrow button{font-family:inherit; font-size:6px; padding:3px 5px; border-radius:5px; border:1px solid #000; background:#1b2440; color:var(--dim); cursor:pointer;}
+  /* scorebar */
+  .scorebar{display:flex; gap:8px; margin:3px 0;}
+  .sb{flex:1; background:var(--panel); border:3px solid var(--line); border-radius:10px; padding:7px 4px; text-align:center;}
+  .sb .l{font-size:6px; color:var(--dim);} .sb .n{font-size:17px; color:var(--gold); margin-top:4px; line-height:1;}
+  .sb.best .n{color:#4fd0ff;} .sb.combo .n{color:var(--red);}
+  /* grid */
+  .boardwrap{display:flex; align-items:center; justify-content:center; margin:4px 0;}
+  .grid{display:grid; grid-template-columns:repeat(8,1fr); gap:3px; width:min(100%,360px); aspect-ratio:1; background:#0c1120; border:4px solid var(--line); border-radius:10px; padding:5px; touch-action:none;}
+  .cell{background:#0f1526; border-radius:5px; transition:background .1s; box-shadow:inset 0 0 0 1px #0a0f1c;}
+  .cell.on{box-shadow:inset 0 2px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(0,0,0,.4);}
+  .cell.ghost{background:rgba(43,177,75,.5)!important;}
+  .cell.ghostbad{background:rgba(226,59,59,.4)!important;}
+  .cell.clearing{animation:flash .25s;}
+  @keyframes flash{50%{background:#fff;}}
+  /* tray */
+  .tray{display:flex; gap:8px; justify-content:center; align-items:center; margin:7px 0; min-height:70px;}
+  .piece{background:var(--panel); border:3px solid var(--line); border-radius:10px; padding:7px; cursor:pointer; transition:.1s; display:flex; align-items:center; justify-content:center;}
+  .piece.sel{border-color:var(--gold); box-shadow:0 0 14px rgba(255,204,26,.5); transform:translateY(-3px);}
+  .piece.used{opacity:.18; pointer-events:none;}
+  .pgrid{display:grid; gap:2px;}
+  .pc{width:13px; height:13px; border-radius:3px;}
+  .pc.e{background:transparent;}
+  .ctrl{display:flex; gap:6px; margin:4px 0 2px; justify-content:center; flex-wrap:wrap;}
+  .hint{text-align:center; font-size:7px; color:var(--dim); min-height:10px; margin:2px 0;}
+  /* overlay */
+  .ov{position:fixed; inset:0; background:rgba(5,8,16,.9); display:none; align-items:center; justify-content:center; z-index:30; padding:18px;}
+  .ov.show{display:flex;}
+  .modal{background:var(--panel); border:4px solid var(--gold); border-radius:18px; padding:22px 18px; text-align:center; max-width:380px; width:100%; max-height:90dvh; overflow:auto; box-shadow:0 0 40px rgba(255,204,26,.3);}
+  .modal.lb{border-color:var(--blue); box-shadow:0 0 40px rgba(47,111,224,.3);}
+  .modal .big{font-size:40px;} .modal h2{font-size:14px; margin:10px 0 6px; color:var(--gold); text-shadow:2px 2px 0 #000;}
+  .modal .res{font-size:10px; color:var(--ink); line-height:2; margin:10px 0 16px;}
+  .modal .res b{color:var(--gold);} .modal .res .nw{color:#4fd0ff;}
+  .lbtabs{display:flex; gap:6px; justify-content:center; margin:8px 0 12px;}
+  .lbtabs button{font-family:inherit; font-size:8px; padding:6px 10px; border-radius:9px; border:3px solid #000; background:#1b2440; color:#fff; box-shadow:0 3px 0 #000; cursor:pointer;}
+  .lbtabs button.on{background:var(--blue);}
+  .lbtable{width:100%; border-collapse:collapse; font-size:8px;}
+  .lbtable th{color:var(--dim); font-weight:normal; font-size:7px; padding:4px 3px; border-bottom:2px solid var(--line);}
+  .lbtable td{padding:6px 3px; border-bottom:1px solid var(--line); text-align:center;}
+  .lbtable td.nm{text-align:left;} .lbtable .nmwrap{display:flex; align-items:center; gap:6px;}
+  .lbtable .rk{font-size:10px; color:var(--gold); width:22px;} .lbtable tr.me{background:rgba(255,204,26,.1);}
+  .lbtable .sc{font-size:11px; color:var(--gold);}
+  .lbempty{font-size:9px; color:var(--dim); padding:22px 0; line-height:2;}
+  .toast{position:fixed; left:50%; top:14px; transform:translateX(-50%); background:#131a2e; color:#fff; border:3px solid var(--gold); border-radius:10px; padding:9px 15px; font-size:8px; z-index:40; display:none; white-space:pre; text-align:center; max-width:90%;}
+  a.home{display:block; text-align:center; font-size:8px; color:var(--dim); margin-top:6px; text-decoration:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>🧱 BLOCK BLASTER</h1></div>
+
+  <div class="prof">
+    <div class="av" id="myAv" title="แตะเปลี่ยนรูป"><span class="ph">🧑</span><span class="cam">📷</span></div>
+    <div class="pinfo">
+      <div class="pn">👤 <input id="pname" maxlength="10" placeholder="ใส่ชื่อ"></div>
+      <div class="sub" id="mySub">best สัปดาห์นี้: <b>0</b></div>
+      <div class="idrow">ID <code id="myId">—</code><button id="btnCopyId">ก๊อป</button><button id="btnUseId">ใช้ ID อื่น</button></div>
+    </div>
+  </div>
+  <div class="hide" id="useIdFld" style="margin:-2px 0 6px"><input id="useIdInput" placeholder="วาง ID เดิม" maxlength="24" style="width:100%;font-family:inherit;font-size:10px;text-align:center;padding:9px;border-radius:8px;border:3px solid var(--line);background:var(--cellbg);color:var(--ink)"><button class="btn sm" id="btnUseIdGo" style="width:100%;margin-top:6px">↩ เข้าด้วย ID นี้</button></div>
+
+  <div class="scorebar">
+    <div class="sb"><div class="l">คะแนน</div><div class="n" id="score">0</div></div>
+    <div class="sb best"><div class="l">best สัปดาห์นี้</div><div class="n" id="wbest">0</div></div>
+    <div class="sb combo"><div class="l">คอมโบ</div><div class="n" id="combo">0</div></div>
+  </div>
+
+  <div class="boardwrap"><div class="grid" id="grid"></div></div>
+  <div class="hint" id="hint">แตะเลือกบล็อก แล้วแตะช่องบนกระดานเพื่อวาง</div>
+  <div class="tray" id="tray"></div>
+
+  <div class="ctrl">
+    <button class="btn gold sm" id="btnBoard">🏆 อันดับสัปดาห์</button>
+    <button class="btn g sm" id="btnNew">🔄 เริ่มใหม่</button>
+    <button class="btn ghost sm" id="btnSound">SOUND: ON</button>
+  </div>
+  <a class="home" href="isrd-match.html">🎮 ไปเกมจับคู่ →</a>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="ov" id="ov"><div class="modal">
+  <div class="big" id="oIcon">💥</div><h2 id="oTitle">เกมจบ!</h2>
+  <div class="res" id="oRes"></div>
+  <button class="btn gold" id="oAgain">เล่นอีกครั้ง</button>
+  <button class="btn ghost sm" id="oBoard" style="margin-top:9px;width:100%">ดูอันดับ</button>
+</div></div>
+<div class="ov" id="lbov"><div class="modal lb">
+  <div class="big">🏆</div><h2 id="lbtitle">อันดับสัปดาห์นี้</h2>
+  <div class="lbtabs" id="lbtabs"><button data-sc="week" class="on">สัปดาห์นี้</button><button data-sc="all">ตลอดกาล</button></div>
+  <div id="lbbody"></div>
+  <button class="btn ghost sm" id="lbClose" style="margin-top:12px;width:100%">ปิด</button>
+</div></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  firebase.initializeApp({
+    apiKey:"AIzaSyApHXH3htRZg2LU1W-4Rk4MK1GPKed3YUw",
+    authDomain:"leave-system-ac0c6.firebaseapp.com",
+    databaseURL:"https://leave-system-ac0c6-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId:"leave-system-ac0c6"
+  });
+  var db=firebase.database();
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function toast(m){ var t=$('toast'); t.textContent=m; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){t.style.display='none';},1400); }
+
+  // ---- sound ----
+  var sound=true, AC=null;
+  function beep(f,d,t,g){ if(!sound)return; try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    var o=AC.createOscillator(),a=AC.createGain(); o.type=t||'square'; o.frequency.value=f; o.connect(a); a.connect(AC.destination);
+    a.gain.setValueAtTime(g||.04,AC.currentTime); a.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+(d||.1)); o.start(); o.stop(AC.currentTime+(d||.1)); }catch(e){} }
+  function sPlace(){ beep(440,.05,'square',.04); }
+  function sClear(n){ [0,80,160,240].slice(0,Math.max(1,n)).forEach(function(t,i){ setTimeout(function(){beep(660+i*180,.12,'square',.05);},t); }); }
+  function sOver(){ [0,140,280].forEach(function(t,i){ setTimeout(function(){beep([330,247,165][i],.2,'sawtooth',.05);},t); }); }
+  $('btnSound').addEventListener('click',function(){ sound=!sound; this.textContent='SOUND: '+(sound?'ON':'OFF'); if(sound)beep(880,.06,'square',.04); });
+
+  // ===== ARCADE shared profile (isrdarcade/users) =====
+  var uid=localStorage.getItem('isrdm_uid'); if(!uid){ uid='u'+Math.random().toString(36).slice(2,10); localStorage.setItem('isrdm_uid',uid); }
+  var USERS=db.ref('isrdarcade/users'), myRef=USERS.child(uid), myProf={};
+  $('pname').value=localStorage.getItem('isrdm_name')||'';
+  function weekKey(dt){ var d=dt?new Date(dt):new Date(); var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); var day=t.getUTCDay()||7;
+    t.setUTCDate(t.getUTCDate()+4-day); var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1)); var wk=Math.ceil((((t-ys)/86400000)+1)/7); return t.getUTCFullYear()+'-W'+(wk<10?'0':'')+wk; }
+  function myAvatar(){ return localStorage.getItem('isrdm_av')||''; }
+  function avHtml(url){ return url?'<img src="'+url+'" alt="">':'<span class="ph">🧑</span>'; }
+  function setAv(el,url){ if(!el)return; el.innerHTML=avHtml(url)+(el.id==='myAv'?'<span class="cam">📷</span>':''); }
+  function renderMyStats(){ var b=(myProf&&myProf.block)||{}; var wk=weekKey(); var w=(b.weekly&&b.weekly[wk])||{};
+    $('wbest').textContent=w.best||0; $('mySub').innerHTML='best สัปดาห์นี้: <b>'+(w.best||0)+'</b> · ตลอดกาล: <b>'+(b.bestScore||0)+'</b> · เล่น '+(b.games||0); }
+  function loadProfile(){ myRef.once('value').then(function(s){ myProf=s.val()||{};
+    if(myProf.name && !localStorage.getItem('isrdm_name')){ localStorage.setItem('isrdm_name',myProf.name); $('pname').value=myProf.name; }
+    if(myProf.avatar) localStorage.setItem('isrdm_av',myProf.avatar);
+    $('myId').textContent=uid; setAv($('myAv'),myAvatar()); renderMyStats(); myRef.update({lastSeen:Date.now()}); }); }
+  loadProfile();
+  $('pname').addEventListener('change',function(){ var nm=(this.value||'').trim().slice(0,10); if(nm){ localStorage.setItem('isrdm_name',nm); myRef.update({name:nm,lastSeen:Date.now()}); } });
+  $('myAv').addEventListener('click',function(){ var i=document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange=function(){ var f=i.files&&i.files[0]; if(!f)return; var r=new FileReader(); r.onload=function(){ var img=new Image(); img.onload=function(){ var S=96,c=document.createElement('canvas'); c.width=S;c.height=S; var x=c.getContext('2d'); var mn=Math.min(img.width,img.height),sx=(img.width-mn)/2,sy=(img.height-mn)/2; x.drawImage(img,sx,sy,mn,mn,0,0,S,S); var url=c.toDataURL('image/jpeg',.7); if(url.length>60000)url=c.toDataURL('image/jpeg',.45); localStorage.setItem('isrdm_av',url); setAv($('myAv'),url); myRef.update({avatar:url}); toast('เปลี่ยนรูปแล้ว'); }; img.src=r.result; }; r.readAsDataURL(f); }; i.click(); });
+  $('btnCopyId').addEventListener('click',function(){ try{navigator.clipboard.writeText(uid);}catch(e){} toast('ก๊อป ID:\n'+uid); });
+  $('btnUseId').addEventListener('click',function(){ $('useIdFld').classList.toggle('hide'); });
+  $('btnUseIdGo').addEventListener('click',function(){ var v=($('useIdInput').value||'').trim(); if(!/^[A-Za-z0-9_]{3,24}$/.test(v)){ toast('ID ไม่ถูกต้อง'); return; }
+    uid=v; localStorage.setItem('isrdm_uid',uid); localStorage.removeItem('isrdm_name'); localStorage.removeItem('isrdm_av'); myRef=USERS.child(uid);
+    myRef.once('value').then(function(s){ myProf=s.val()||{}; if(myProf.name){localStorage.setItem('isrdm_name',myProf.name);$('pname').value=myProf.name;} if(myProf.avatar)localStorage.setItem('isrdm_av',myProf.avatar);
+      $('myId').textContent=uid; setAv($('myAv'),myAvatar()); renderMyStats(); $('useIdFld').classList.add('hide'); toast('เข้าด้วย ID เดิมแล้ว ✓'); }); });
+
+  // ===== leaderboard =====
+  var lbScope='week', lbData=null;
+  $('btnBoard').addEventListener('click',openBoard); $('oBoard').addEventListener('click',function(){ $('ov').classList.remove('show'); openBoard(); });
+  $('lbClose').addEventListener('click',function(){ $('lbov').classList.remove('show'); });
+  $('lbtabs').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b)return; lbScope=b.dataset.sc; [].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);}); renderBoard(); });
+  function openBoard(){ $('lbov').classList.add('show'); $('lbbody').innerHTML='<div class="lbempty">กำลังโหลด...</div>'; USERS.once('value').then(function(s){ lbData=s.val()||{}; renderBoard(); }); }
+  function renderBoard(){ $('lbtitle').textContent=lbScope==='week'?'อันดับสัปดาห์นี้':'อันดับตลอดกาล';
+    var wk=weekKey(), rows=[];
+    for(var id in (lbData||{})){ var u=lbData[id]||{}, b=u.block||{}; var sc=lbScope==='week'?(((b.weekly&&b.weekly[wk])||{}).best||0):(b.bestScore||0); var pl=lbScope==='week'?(((b.weekly&&b.weekly[wk])||{}).plays||0):(b.games||0);
+      if(!sc)continue; rows.push({id:id,name:u.name||'ผู้เล่น',av:u.avatar||'',sc:sc,pl:pl}); }
+    rows.sort(function(a,b){ return b.sc-a.sc; });
+    if(!rows.length){ $('lbbody').innerHTML='<div class="lbempty">ยังไม่มีสกอร์'+(lbScope==='week'?'สัปดาห์นี้':'')+'<br>เล่นเป็นคนแรกเลย! 🧱</div>'; return; }
+    var h='<table class="lbtable"><tr><th>#</th><th>ผู้เล่น</th><th>สกอร์</th><th>เล่น</th></tr>';
+    rows.forEach(function(r,i){ var crown=i===0?'👑':''; var me=r.id===uid;
+      h+='<tr'+(me?' class="me"':'')+'><td class="rk">'+(crown||(i+1))+'</td><td class="nm"><div class="nmwrap"><div class="av xs">'+avHtml(r.av)+'</div><span>'+esc(r.name)+(me?' (คุณ)':'')+'</span></div></td><td class="sc">'+r.sc+'</td><td>'+r.pl+'</td></tr>'; });
+    $('lbbody').innerHTML=h+'</table>';
+  }
+
+  // ===== GAME =====
+  var N=8, COLORS=['#ff5a5a','#39a0ff','#2bb14b','#ffcc1a','#b06bff','#ff9a3c','#2ee6c6'];
+  // shape = list of [r,c], normalized top-left at 0,0
+  var SHAPES=[
+    [[0,0]],
+    [[0,0],[0,1]],[[0,0],[1,0]],
+    [[0,0],[0,1],[0,2]],[[0,0],[1,0],[2,0]],
+    [[0,0],[0,1],[0,2],[0,3]],[[0,0],[1,0],[2,0],[3,0]],
+    [[0,0],[0,1],[0,2],[0,3],[0,4]],[[0,0],[1,0],[2,0],[3,0],[4,0]],
+    [[0,0],[0,1],[1,0],[1,1]],
+    [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]],
+    [[0,0],[1,0],[2,0],[2,1]],[[0,1],[1,1],[2,1],[2,0]],[[0,0],[0,1],[0,2],[1,0]],[[0,0],[0,1],[0,2],[1,2]],
+    [[0,0],[1,0],[1,1]],[[0,1],[1,0],[1,1]],[[0,0],[0,1],[1,0]],[[0,0],[0,1],[1,1]],
+    [[0,0],[0,1],[1,1],[1,2]],[[0,1],[0,2],[1,0],[1,1]]
+  ];
+  var board=[], cells=[], hand=[], sel=-1, score=0, combo=0, over=false, recorded=false;
+
+  function buildGrid(){ var g=$('grid'); g.innerHTML=''; cells=[];
+    for(var r=0;r<N;r++){ cells[r]=[]; for(var c=0;c<N;c++){ var d=document.createElement('div'); d.className='cell'; d.dataset.r=r; d.dataset.c=c; g.appendChild(d); cells[r][c]=d; } } }
+  function drawBoard(){ for(var r=0;r<N;r++)for(var c=0;c<N;c++){ var v=board[r][c]; var el=cells[r][c]; el.classList.toggle('on',!!v); el.style.background=v?v:''; } }
+  function newBoard(){ board=[]; for(var r=0;r<N;r++){ board[r]=[]; for(var c=0;c<N;c++) board[r][c]=0; } }
+
+  function randShape(){ var s=SHAPES[Math.floor(Math.random()*SHAPES.length)]; return s; }
+  function dims(shape){ var mr=0,mc=0; shape.forEach(function(p){ if(p[0]>mr)mr=p[0]; if(p[1]>mc)mc=p[1]; }); return {h:mr+1,w:mc+1}; }
+  function refillHand(){ hand=[]; for(var i=0;i<3;i++) hand.push({shape:randShape(),color:COLORS[Math.floor(Math.random()*COLORS.length)],used:false}); sel=-1; drawTray(); }
+  function drawTray(){ var t=$('tray'); t.innerHTML='';
+    hand.forEach(function(p,i){ var el=document.createElement('div'); el.className='piece'+(p.used?' used':'')+(sel===i?' sel':''); el.dataset.i=i;
+      var d=dims(p.shape); var pg=document.createElement('div'); pg.className='pgrid'; pg.style.gridTemplateColumns='repeat('+d.w+',13px)'; pg.style.gridTemplateRows='repeat('+d.h+',13px)';
+      var set={}; p.shape.forEach(function(q){ set[q[0]+'_'+q[1]]=1; });
+      for(var r=0;r<d.h;r++)for(var c=0;c<d.w;c++){ var cc=document.createElement('div'); if(set[r+'_'+c]){ cc.className='pc'; cc.style.background=p.color; } else cc.className='pc e'; pg.appendChild(cc); }
+      el.appendChild(pg);
+      el.addEventListener('click',function(){ var idx=+this.dataset.i; if(hand[idx].used)return; sel=(sel===idx?-1:idx); drawTray(); });
+      t.appendChild(el); }); }
+
+  function canPlace(shape,r0,c0){ for(var i=0;i<shape.length;i++){ var r=r0+shape[i][0],c=c0+shape[i][1]; if(r<0||c<0||r>=N||c>=N||board[r][c]) return false; } return true; }
+  function anyPlaceable(shape){ for(var r=0;r<N;r++)for(var c=0;c<N;c++){ if(canPlace(shape,r,c)) return true; } return false; }
+  function handHasMove(){ for(var i=0;i<hand.length;i++){ if(!hand[i].used && anyPlaceable(hand[i].shape)) return true; } return false; }
+
+  function place(idx,r0,c0){ var p=hand[idx]; if(p.used||!canPlace(p.shape,r0,c0))return false;
+    p.shape.forEach(function(q){ board[r0+q[0]][c0+q[1]]=p.color; });
+    p.used=true; sel=-1; score+=p.shape.length; sPlace();
+    clearLines(); drawBoard();
+    if(hand.every(function(h){return h.used;})) refillHand(); else drawTray();
+    $('score').textContent=score;
+    if(!handHasMove()){ gameOver(); }
+    return true;
+  }
+  function clearLines(){ var rows=[],cols=[],r,c;
+    for(r=0;r<N;r++){ var full=true; for(c=0;c<N;c++) if(!board[r][c]){full=false;break;} if(full)rows.push(r); }
+    for(c=0;c<N;c++){ var f2=true; for(r=0;r<N;r++) if(!board[r][c]){f2=false;break;} if(f2)cols.push(c); }
+    var lines=rows.length+cols.length;
+    if(!lines){ combo=0; $('combo').textContent=0; return; }
+    // flash
+    rows.forEach(function(rr){ for(c=0;c<N;c++) cells[rr][c].classList.add('clearing'); });
+    cols.forEach(function(cc){ for(r=0;r<N;r++) cells[r][cc].classList.add('clearing'); });
+    setTimeout(function(){ for(r=0;r<N;r++)for(c=0;c<N;c++) cells[r][c].classList.remove('clearing'); },260);
+    rows.forEach(function(rr){ for(c=0;c<N;c++) board[rr][c]=0; });
+    cols.forEach(function(cc){ for(r=0;r<N;r++) board[r][cc]=0; });
+    combo++;
+    var gained=lines*10 + (lines-1)*5 + (combo>1?(combo-1)*5:0);
+    score+=gained; $('score').textContent=score; $('combo').textContent=combo;
+    sClear(lines); toast('เคลียร์ '+lines+' แถว! +'+gained+(combo>1?' 🔥x'+combo:''));
+  }
+
+  // ---- placement via grid tap/drag (rect hit-test, engine-agnostic) ----
+  function cellFromXY(x,y){ var g=$('grid'); var rc=g.getBoundingClientRect(); var pad=5,gap=3;
+    var inner=rc.width-pad*2; var step=(inner+gap)/N; var cx=x-rc.left-pad, cy=y-rc.top-pad;
+    var c=Math.floor(cx/step), r=Math.floor(cy/step); if(r<0||c<0||r>=N||c>=N)return null; return {r:r,c:c}; }
+  function clearGhost(){ for(var r=0;r<N;r++)for(var c=0;c<N;c++) cells[r][c].classList.remove('ghost','ghostbad'); }
+  function showGhost(r0,c0){ clearGhost(); if(sel<0)return; var p=hand[sel]; var ok=canPlace(p.shape,r0,c0);
+    p.shape.forEach(function(q){ var r=r0+q[0],c=c0+q[1]; if(r>=0&&c>=0&&r<N&&c<N) cells[r][c].classList.add(ok?'ghost':'ghostbad'); }); }
+  var g=$('grid');
+  function onMove(e){ if(sel<0||over)return; var pt=e.touches?e.touches[0]:e; var cc=cellFromXY(pt.clientX,pt.clientY); if(cc)showGhost(cc.r,cc.c); else clearGhost(); }
+  function onEnd(e){ if(sel<0||over)return; var pt=(e.changedTouches&&e.changedTouches[0])||e; var cc=cellFromXY(pt.clientX,pt.clientY); clearGhost();
+    if(cc){ if(!place(sel,cc.r,cc.c)) toast('วางตรงนี้ไม่ได้'); } }
+  g.addEventListener('pointermove',onMove);
+  g.addEventListener('pointerup',onEnd);
+  g.addEventListener('pointerleave',clearGhost);
+
+  function gameOver(){ if(over)return; over=true; sOver(); recordScore();
+    $('oIcon').textContent='💥'; $('oTitle').textContent='เกมจบ!';
+    var b=(myProf&&myProf.block)||{}; var wk=weekKey(); var wbestPrev=((b.weekly&&b.weekly[wk])||{}).best||0;
+    var isWeekBest=score>=wbestPrev && score>0; var isAllBest=score>=(b.bestScore||0) && score>0;
+    $('oRes').innerHTML='คะแนนรอบนี้ <b>'+score+'</b>'+
+      (isAllBest?'<br><span class="nw">🎉 ทุบสถิติตัวเองตลอดกาล!</span>':(isWeekBest?'<br><span class="nw">🔥 best สัปดาห์นี้ใหม่!</span>':''))+
+      '<br>best สัปดาห์นี้ <b>'+Math.max(score,wbestPrev)+'</b>';
+    $('ov').classList.add('show');
+  }
+  function recordScore(){ if(recorded)return; recorded=true; var wk=weekKey(), sc=score;
+    USERS.child(uid).child('block').transaction(function(b){ b=b||{}; b.games=(b.games||0)+1; if(sc>(b.bestScore||0))b.bestScore=sc;
+      b.weekly=b.weekly||{}; var w=b.weekly[wk]||{best:0,plays:0}; w.plays=(w.plays||0)+1; if(sc>(w.best||0))w.best=sc; b.weekly[wk]=w; return b; },
+      function(err,ok){ if(!err&&ok){ setTimeout(function(){ myRef.once('value').then(function(s){ myProf=s.val()||{}; renderMyStats(); }); },500); } });
+    if(myProf&&($('pname').value||'').trim()) myRef.update({name:($('pname').value||'ผู้เล่น').trim().slice(0,10)});
+  }
+  function newGame(){ newBoard(); drawBoard(); refillHand(); score=0; combo=0; over=false; recorded=false; sel=-1;
+    $('score').textContent=0; $('combo').textContent=0; $('ov').classList.remove('show'); clearGhost(); }
+  $('btnNew').addEventListener('click',function(){ if(!over && score>5){ if(!confirm('เริ่มเกมใหม่? คะแนนรอบนี้จะหาย')) return; } newGame(); });
+  $('oAgain').addEventListener('click',newGame);
+
+  buildGrid(); newGame();
+})();
+</script>
+</body>
+</html>

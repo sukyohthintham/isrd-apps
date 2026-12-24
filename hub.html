@@ -99,6 +99,20 @@
   .tip{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:6px 0 16px;font-size:12.5px;color:var(--muted);display:flex;gap:10px;align-items:flex-start}
   .tip b{color:var(--ink)}
   kbd{background:var(--chip);border:1px solid var(--line-2);border-radius:5px;padding:1px 6px;font-size:11px;font-family:inherit;color:var(--chip-ink)}
+
+  /* edit mode / จัดฝ่าย */
+  .icon-btn.on{background:#fff;color:var(--brand)}
+  .ebar{background:var(--card);border:1px solid var(--brand);border-radius:12px;padding:10px 14px;margin:10px 0 2px;font-size:13px;color:var(--ink);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .ebar b{color:var(--brand)}
+  .ebar button{background:var(--brand);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12.5px;cursor:pointer;font-family:inherit}
+  .ebar button.sec{background:var(--chip);color:var(--chip-ink)}
+  .tile.editing{cursor:default}
+  .tile.editing:active{transform:none}
+  @media(hover:hover){.tile.editing:hover{transform:none;box-shadow:var(--shadow)}}
+  .edit-row{display:flex;align-items:center;gap:6px;margin-top:6px}
+  .edit-row label{font-size:11px;color:var(--muted);white-space:nowrap}
+  .dept-sel{flex:1;min-width:0;border:1px solid var(--line-2);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 7px;font-size:12px;font-family:inherit}
+  .url-in{width:100%;border:1px solid var(--line-2);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 7px;font-size:11.5px;font-family:inherit}
 </style>
 </head>
 <body>
@@ -109,7 +123,7 @@
      - roles : ใครควรเห็น (ไว้กรอง) — ['ทุกคน'] = เห็นหมด
      ══════════════════════════════════════════════════════════════ -->
 <script>
-const APP_VERSION = "2.1";
+const APP_VERSION = "2.2";
 const APPS = [
   // -- คลังสินค้า --
   { name:"นับสต๊อก (Stock Take)", desc:"ยิงบาร์โค้ดตรวจนับสินค้าแต่ละสาขา", icon:"📦",
@@ -192,7 +206,10 @@ const ROLES = ["ทุกคน","หัวหน้า","แอดมิน","�
           <p>ศูนย์รวมแอปทั้งหมด (22 ระบบ) · Inspiration Design</p>
         </div>
       </div>
-      <button class="icon-btn" id="themeBtn" title="สลับโหมดสว่าง/มืด" aria-label="สลับธีม">🌓</button>
+      <div style="display:flex;gap:8px">
+        <button class="icon-btn" id="editBtn" title="จัดฝ่ายเอง / เติมลิงก์" aria-label="จัดฝ่าย">✏️</button>
+        <button class="icon-btn" id="themeBtn" title="สลับโหมดสว่าง/มืด" aria-label="สลับธีม">🌓</button>
+      </div>
     </div>
     <div class="greet" id="greet">แตะแอปที่ต้องการเพื่อเปิดใช้งานได้เลย</div>
   </div>
@@ -213,6 +230,9 @@ const ROLES = ["ทุกคน","หัวหน้า","แอดมิน","�
   </div>
 </div>
 
+<div class="wrap" id="editBar" style="display:none">
+  <div class="ebar"><b>✏️ โหมดจัดฝ่าย</b> — เลือก "ฝ่าย" ให้แต่ละแอป + เติม URL ได้ (บันทึกในเครื่องนี้) <button onclick="exportOv()">📋 คัดลอกส่ง Jarvis ฝังถาวร</button><button class="sec" onclick="resetOv()">↺ คืนค่าเดิม</button></div>
+</div>
 <main id="main"></main>
 
 <footer>
@@ -222,78 +242,89 @@ const ROLES = ["ทุกคน","หัวหน้า","แอดมิน","�
 
 <script>
   // ---------- Theme ----------
-  const themeBtn = document.getElementById('themeBtn');
-  function currentTheme(){
-    try{ const s=localStorage.getItem('isrd_hub_theme'); if(s) return s; }catch(e){}
-    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }
-  function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); try{localStorage.setItem('isrd_hub_theme',t);}catch(e){} }
+  const themeBtn=document.getElementById('themeBtn');
+  function currentTheme(){ try{const s=localStorage.getItem('isrd_hub_theme'); if(s)return s;}catch(e){} return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'; }
+  function applyTheme(t){ document.documentElement.setAttribute('data-theme',t); try{localStorage.setItem('isrd_hub_theme',t);}catch(e){} }
   applyTheme(currentTheme());
-  themeBtn.onclick = ()=> applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
+  themeBtn.onclick=()=>applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
 
-  // ---------- Role filter ----------
-  let activeRole = 'ทุกคน';
-  try{ const r=localStorage.getItem('isrd_hub_role'); if(r&&ROLES.includes(r)) activeRole=r; }catch(e){}
-  const rf = document.getElementById('roleFilters');
-  ROLES.forEach(r=>{
-    const b=document.createElement('button');
-    b.className='chip'; b.textContent = r==='ทุกคน'?'ทุกแอป':r;
-    b.setAttribute('aria-pressed', r===activeRole);
-    b.onclick=()=>{ activeRole=r; try{localStorage.setItem('isrd_hub_role',r);}catch(e){}
-      [...rf.children].forEach(c=>c.setAttribute('aria-pressed', c===b)); render(); };
-    rf.appendChild(b);
-  });
+  function esc(s){return String(s==null?'':s).replace(/[&<>"\']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
-  // ---------- Render ----------
-  const search = document.getElementById('search');
-  const main = document.getElementById('main');
-  document.getElementById('ver').textContent = APP_VERSION;
+  // ---------- overrides (จัดฝ่าย/URL เอง บันทึกในเครื่อง) ----------
+  const OV_KEY='isrd_hub_overrides_v1';
+  function loadOv(){ try{const r=localStorage.getItem(OV_KEY); if(r)return JSON.parse(r)||{};}catch(e){} return {}; }
+  let OV=loadOv();
+  function saveOv(){ try{localStorage.setItem(OV_KEY,JSON.stringify(OV));}catch(e){} }
+  function liveApps(){ return APPS.map((a,i)=>{ const o=OV[i]||{}; return {...a,id:i, group:(o.group||a.group), url:(o.url!==undefined?o.url:a.url)}; }); }
 
-  function visibleForRole(app){
-    if(activeRole==='ทุกคน') return true;
-    if(app.roles.includes('ทุกคน')) return true;
-    return app.roles.includes(activeRole);
+  // ---------- filter ตามฝ่าย ----------
+  let activeGroup='ทั้งหมด';
+  const rf=document.getElementById('roleFilters');
+  function buildFilters(){
+    rf.innerHTML='';
+    const mk=(key,label)=>{ const b=document.createElement('button'); b.className='chip'; b.textContent=label; b.setAttribute('aria-pressed',key===activeGroup);
+      b.onclick=()=>{ activeGroup=key; [...rf.children].forEach(x=>x.setAttribute('aria-pressed',x===b)); render(); }; rf.appendChild(b); };
+    mk('ทั้งหมด','ทุกฝ่าย'); GROUPS.forEach(g=>mk(g.key,g.label));
   }
-  function matchSearch(app,q){
-    if(!q) return true;
-    return (app.name+' '+app.desc+' '+app.group).toLowerCase().includes(q);
+
+  // ---------- edit mode ----------
+  let editMode=false;
+  const editBtn=document.getElementById('editBtn');
+  const editBar=document.getElementById('editBar');
+  editBtn.onclick=()=>{ editMode=!editMode; editBtn.classList.toggle('on',editMode); editBar.style.display=editMode?'':'none'; render(); };
+
+  const search=document.getElementById('search');
+  const main=document.getElementById('main');
+  document.getElementById('ver').textContent=APP_VERSION;
+  function matchSearch(a,q){ if(!q)return true; return (a.name+' '+a.desc+' '+a.group).toLowerCase().includes(q); }
+
+  function deptSelect(app){
+    return '<select class="dept-sel" onclick="event.stopPropagation()" onchange="setDept('+app.id+',this.value)">'+
+      GROUPS.map(g=>'<option value="'+esc(g.key)+'"'+(g.key===app.group?' selected':'')+'>'+esc(g.label)+'</option>').join('')+'</select>';
   }
+
   function tile(app){
-    const pending = !app.url;
-    const el = document.createElement(pending?'div':'a');
-    el.className = 'tile'+(pending?' pending':'');
-    if(!pending){ el.href=app.url; el.target='_blank'; el.rel='noopener'; }
-    el.innerHTML = `
-      <div class="ic">${app.icon}</div>
-      <h3>${app.name}</h3>
-      <p>${app.desc}</p>
-      <div class="go">${pending?'รอตั้งค่า URL':'เปิดแอป ›'}</div>
-      ${app.badge?`<span class="badge new">${app.badge}</span>`:(pending?`<span class="badge set">ตั้งค่า</span>`:'')}
-    `;
+    const pending=!app.url;
+    const el=document.createElement((editMode||pending)?'div':'a');
+    el.className='tile'+((pending&&!editMode)?' pending':'')+(editMode?' editing':'');
+    if(!pending && !editMode){ el.href=app.url; el.target='_blank'; el.rel='noopener'; }
+    const body = editMode
+      ? '<div class="edit-row"><label>ฝ่าย:</label>'+deptSelect(app)+'</div>'+
+        '<div class="edit-row"><input class="url-in" value="'+esc(app.url||'')+'" placeholder="วาง URL (เว้นว่าง=รอตั้งค่า)" onclick="event.stopPropagation()" onchange="setUrl('+app.id+',this.value)"></div>'
+      : '<div class="go">'+(pending?'รอตั้งค่า URL':'เปิดแอป ›')+'</div>'+
+        (app.badge?'<span class="badge new">'+esc(app.badge)+'</span>':(pending?'<span class="badge set">ตั้งค่า</span>':''));
+    el.innerHTML='<div class="ic">'+app.icon+'</div><h3>'+esc(app.name)+'</h3><p>'+esc(app.desc)+'</p>'+body;
     return el;
   }
+
   function render(){
-    const q = (search.value||'').trim().toLowerCase();
-    main.innerHTML='';
-    let shown=0;
+    buildFilters();
+    const q=(search.value||'').trim().toLowerCase();
+    const apps=liveApps();
+    main.innerHTML=''; let shown=0;
     GROUPS.forEach(g=>{
-      const items = APPS.filter(a=>a.group===g.key && visibleForRole(a) && matchSearch(a,q));
+      if(activeGroup!=='ทั้งหมด' && g.key!==activeGroup) return;
+      const items=apps.filter(a=>a.group===g.key && matchSearch(a,q));
       if(!items.length) return;
       shown+=items.length;
       const t=document.createElement('div'); t.className='sec-title';
-      t.innerHTML=`<span>${g.icon} ${g.label}</span><span class="count">${items.length}</span>`;
+      t.innerHTML='<span>'+g.icon+' '+esc(g.label)+'</span><span class="count">'+items.length+'</span>';
       main.appendChild(t);
       const grid=document.createElement('div'); grid.className='grid';
       items.forEach(a=>grid.appendChild(tile(a)));
       main.appendChild(grid);
     });
-    if(!shown){
-      const e=document.createElement('div'); e.className='empty';
-      e.innerHTML='🤷‍♂️ ไม่พบแอปที่ค้นหา<br><small>ลองคำอื่น หรือกด "ทุกแอป"</small>';
-      main.appendChild(e);
-    }
+    if(!shown){ const e=document.createElement('div'); e.className='empty'; e.innerHTML='🤷‍♂️ ไม่พบแอป'; main.appendChild(e); }
   }
-  search.addEventListener('input', render);
+
+  window.setDept=function(i,group){ OV[i]=OV[i]||{}; OV[i].group=group; saveOv(); render(); };
+  window.setUrl=function(i,url){ OV[i]=OV[i]||{}; OV[i].url=(url||'').trim(); saveOv(); render(); };
+  window.resetOv=function(){ if(confirm('คืนค่าการจัดฝ่าย/URL กลับเป็นค่าเริ่มต้นทั้งหมด?')){ OV={}; saveOv(); render(); } };
+  window.exportOv=function(){ const names={}; APPS.forEach((a,i)=>{ if(OV[i]) names[a.name]=OV[i]; }); const txt=JSON.stringify(names,null,2);
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(()=>alert('คัดลอกการจัดฝ่ายแล้ว ✅ วางส่งให้ Jarvis เพื่อฝังถาวรให้ทุกเครื่องได้เลย'),()=>prompt('คัดลอก JSON นี้ส่ง Jarvis:',txt)); }
+    else prompt('คัดลอก JSON นี้ส่ง Jarvis:',txt); };
+
+  search.addEventListener('input',render);
   render();
 </script>
 </body>

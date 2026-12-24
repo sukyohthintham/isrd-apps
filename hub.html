@@ -123,7 +123,7 @@
      - roles : ใครควรเห็น (ไว้กรอง) — ['ทุกคน'] = เห็นหมด
      ══════════════════════════════════════════════════════════════ -->
 <script>
-const APP_VERSION = "2.2";
+const APP_VERSION = "2.3";
 const APPS = [
   // -- คลังสินค้า --
   { name:"นับสต๊อก (Stock Take)", desc:"ยิงบาร์โค้ดตรวจนับสินค้าแต่ละสาขา", icon:"📦",
@@ -139,7 +139,7 @@ const APPS = [
   { name:"Smart Replenishment", desc:"AI แนะนำเติมสาขา + ตัดสต็อก realtime", icon:"🤖",
     url:"https://inspiration-dashboard.netlify.app/dashboard/replenish-store", group:"คลัง", roles:["หัวหน้า","แอดมิน"], badge:"ใหม่" },
   { name:"Audit Stock Planner", desc:"วางแผนทีมออกตรวจนับหน้าร้าน", icon:"🗺️",
-    url:"", group:"คลัง", roles:["หัวหน้า","แอดมิน"] },
+    url:"https://inspiration-dashboard.netlify.app/dashboard/stock-count", group:"คลัง", roles:["หัวหน้า","แอดมิน"] },
   { name:"WMS Dashboard", desc:"ภาพรวมคลังสินค้า", icon:"🏭",
     url:"https://sukyohthintham.github.io/wms-dashboard/wms.html", group:"คลัง", roles:["หัวหน้า","แอดมิน"] },
 
@@ -157,13 +157,13 @@ const APPS = [
   { name:"ขอสั่งซื้อ (Purchase Request)", desc:"ขออนุมัติจัดซื้อ บน inspiration-stock", icon:"🧷",
     url:"https://inspiration-stock.vercel.app/", group:"จัดซื้อ", roles:["จัดซื้อ","แอดมิน"] },
   { name:"Zort Stock Sync", desc:"ดึงสต๊อก ~40 สาขาจาก Zort อัตโนมัติ", icon:"🔄",
-    url:"https://inspiration-dashboard.netlify.app/dashboard/zort-upload", group:"จัดซื้อ", roles:["แอดมิน"] },
+    url:"https://inspiration-dashboard.netlify.app/dashboard/zort-upload", group:"คลัง", roles:["แอดมิน"] },
 
   // -- ติดตาม / โลจิสติกส์ --
   { name:"ISRD China Tracking", desc:"ติดตามสินค้านำเข้าจากจีน", icon:"🚢",
-    url:"https://sukyohthintham.github.io/isrd-apps/", group:"ติดตาม", roles:["ทุกคน"] },
+    url:"https://sukyohthintham.github.io/isrd-apps/", group:"จัดซื้อ", roles:["ทุกคน"] },
   { name:"CCTV Audit", desc:"ตรวจปัญหาหน้าร้านจากกล้อง + Action Plan", icon:"📹",
-    url:"https://inspiration-dashboard.netlify.app/dashboard/cctv", group:"ติดตาม", roles:["หัวหน้า","แอดมิน"] },
+    url:"https://inspiration-dashboard.netlify.app/dashboard/cctv", group:"ส่วนกลาง", roles:["หัวหน้า","แอดมิน"] },
 
   // -- บัญชี / เอกสาร --
   { name:"บัญชี (Invoice/PO)", desc:"ใบแจ้งหนี้ ใบสั่งซื้อ รายจ่าย", icon:"🧮",
@@ -264,7 +264,7 @@ const ROLES = ["ทุกคน","หัวหน้า","แอดมิน","�
     rf.innerHTML='';
     const mk=(key,label)=>{ const b=document.createElement('button'); b.className='chip'; b.textContent=label; b.setAttribute('aria-pressed',key===activeGroup);
       b.onclick=()=>{ activeGroup=key; [...rf.children].forEach(x=>x.setAttribute('aria-pressed',x===b)); render(); }; rf.appendChild(b); };
-    mk('ทั้งหมด','ทุกฝ่าย'); GROUPS.forEach(g=>mk(g.key,g.label));
+    mk('ทั้งหมด','ทุกฝ่าย'); const _cnt={}; liveApps().forEach(a=>_cnt[a.group]=(_cnt[a.group]||0)+1); GROUPS.forEach(g=>{ if(_cnt[g.key]) mk(g.key,g.label); });
   }
 
   // ---------- edit mode ----------

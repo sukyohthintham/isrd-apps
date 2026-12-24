@@ -53,12 +53,16 @@
   .warn{background:rgba(217,119,6,.12);border:1px solid var(--amber);border-radius:8px;padding:8px 10px;font-size:12px;color:#fcd34d;margin:8px 0;}
   .okbox{background:rgba(22,163,74,.12);border:1px solid var(--grn);border-radius:8px;padding:8px 10px;font-size:12px;color:#86efac;margin:8px 0;}
   a{color:#60a5fa;}
+  .old{color:var(--dim);} .new{color:#86efac;font-weight:600;}
+  .st{font-size:11px;font-weight:700;border-radius:5px;padding:2px 7px;white-space:nowrap;}
+  .st.change{background:rgba(22,163,74,.15);color:#86efac;} .st.skip{background:rgba(148,163,184,.12);color:var(--dim);} .st.excl{background:rgba(217,119,6,.15);color:#fcd34d;}
+  #paneDf td code{color:var(--amber);font-family:ui-monospace,monospace;font-size:12px;}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>🏷️ Zort Tag Manager</h1>
-  <div class="sub">ลบ / เพิ่ม / เปลี่ยนชื่อ Tag สินค้าใน Zort ทีละหลาย SKU (ที่ Zort ทำทีเดียวไม่ได้) — แก้เฉพาะ tag ไม่แตะชื่อ/ราคา/สต๊อก/รูป</div>
+  <div class="sub">ลบ / เพิ่ม / เปลี่ยนชื่อ Tag + เปลี่ยนชื่อ Defect ทีละหลายพัน SKU (ที่ Zort ทำทีเดียวไม่ได้) — แต่ละแท็บโชว์ preview ก่อน กด Apply เอง</div>
 
   <!-- CONFIG -->
   <div class="card" id="cfgCard">
@@ -89,6 +93,7 @@
       <button class="on" data-tab="del">🗑️ ลบ tag</button>
       <button data-tab="add">➕ เพิ่ม tag ให้ SKU</button>
       <button data-tab="ren">✏️ เปลี่ยนชื่อ tag</button>
+      <button data-tab="df">🏷️➡️ ชื่อ Defect</button>
     </div>
 
     <!-- PANE: DELETE -->
@@ -131,6 +136,30 @@
       <div class="muted" style="margin-top:6px">= ลบ tag เดิม + ใส่ tag ใหม่ ให้ทุกสินค้าที่มี tag เดิม (ทีเดียว) · tag อื่นคงเดิม</div>
       <div id="renInfo" class="muted" style="margin-top:8px"></div>
       <div style="margin-top:10px"><button class="b" id="btnRen" disabled>✏️ เปลี่ยนชื่อ tag</button></div>
+    </div>
+
+    <!-- PANE: DEFECT NAME -->
+    <div class="pane" id="paneDf">
+      <div class="row">
+        <div style="flex:1"><label>คำนำหน้าชื่อใหม่ (Prefix)</label><input id="dfPrefix" value="[ตำหนิ] "></div>
+        <div style="flex:2"><label>ยกเว้น SKU (ไม่เปลี่ยน · ขึ้นบรรทัดใหม่/คอมมาได้)</label><textarea id="dfExclude" style="min-height:60px"></textarea></div>
+      </div>
+      <div class="muted" style="margin-top:4px">หา Defect (SKU ลงท้าย <b>DF</b> หรือชื่อมี "(Defect)") → ตัด "(Defect)/(ตำหนิ)" ออก → เติม prefix · แก้เฉพาะ<b>ชื่อ</b> ไม่แตะ tag/ราคา/สต๊อก/รูป · <b>ยังไม่เปลี่ยนจนกว่าจะกดปุ่มเขียว</b></div>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Defect พบ</div><div class="n" id="dfFound">0</div></div>
+        <div class="kpi"><div class="l">จะเปลี่ยน</div><div class="n" id="dfChange" style="color:#86efac">0</div></div>
+        <div class="kpi"><div class="l">ยกเว้น</div><div class="n" id="dfExcl" style="color:#fcd34d">0</div></div>
+        <div class="kpi"><div class="l">เหมือนเดิม</div><div class="n" id="dfSame" style="color:#94a3b8">0</div></div>
+      </div>
+      <div class="toolbar">
+        <input id="dfSearch" placeholder="🔍 ค้นหา SKU/ชื่อ...">
+        <select id="dfFilter" style="max-width:160px"><option value="all">แสดง: ทั้งหมด</option><option value="change">เฉพาะจะเปลี่ยน</option><option value="excl">เฉพาะยกเว้น</option><option value="skip">เฉพาะเหมือนเดิม</option></select>
+      </div>
+      <div class="tablewrap">
+        <table><thead><tr><th style="width:150px">SKU</th><th>ชื่อเดิม</th><th>ชื่อใหม่</th><th style="width:88px">สถานะ</th></tr></thead><tbody id="dfRows"></tbody></table>
+      </div>
+      <div class="warn" id="dfBar" style="margin-top:10px">โหลดสินค้าก่อน แล้วระบบจะคำนวณ preview ให้</div>
+      <div style="margin-top:4px"><button class="g" id="btnDf" disabled>✏️ เปลี่ยนชื่อ Defect (เฉพาะที่ "จะเปลี่ยน")</button></div>
     </div>
 
     <div class="bar hide" id="runBarWrap"><i id="runBar"></i></div>
@@ -185,7 +214,7 @@ async function loadAll(){
     async function w(){ while(p<=pages){ const pg=p++; for(let a=0;a<3;a++){ try{ const d=await zget("/Product/GetProducts",{showinactive:"true",limit:200,page:pg}); all[pg-1]=d.list||[]; break; }catch(e){ if(a===2)all[pg-1]=[]; else await sleep(600);} } done++; $("loadBar").style.width=(done/pages*100)+"%"; $("loadMsg").textContent="โหลด "+done+"/"+pages+" หน้า..."; } }
     await Promise.all(Array.from({length:CONC},w));
     PRODUCTS=all.flat().map(x=>({id:x.id,sku:x.sku,name:x.name,tag:x.tag||[]}));
-    reindex(); renderSummary(); renderTags(); fillDatalist();
+    reindex(); renderSummary(); renderTags(); fillDatalist(); dfRecompute();
     $("mainCard").classList.remove("hide"); $("loadMsg").textContent="โหลดเสร็จ ✓ สินค้า "+PRODUCTS.length.toLocaleString()+" รายการ";
   }catch(e){ $("loadMsg").textContent="❌ ผิดพลาด: "+e.message+" (เช็กคีย์/อินเทอร์เน็ต)"; }
   finally{ $("btnLoad").disabled=false; }
@@ -297,6 +326,59 @@ async function runBatch(items){
   log(`\n✅ เสร็จ · สำเร็จ ${ok} · พลาด ${fail}`);
   if(fails.length)log("พลาด:\n"+fails.slice(0,20).join("\n"));
   document.querySelectorAll(".pane button").forEach(b=>b.disabled=false);
+}
+
+// ===== DEFECT NAME RENAME TAB =====
+const DF_EXC_KEY="zort_defect_exclude";
+const DF_DEFAULT_EXC=["NTKN0007GR00FFDF","NTPL0019RE00FFDF","NTCT0039WHNBFFDF","NTPS0026GR00FFDF","NTTT0090WH00FFDF"];
+let DF_ROWS=[];
+(function(){ let ex=DF_DEFAULT_EXC.slice(); try{const s=localStorage.getItem(DF_EXC_KEY); if(s)ex=JSON.parse(s);}catch(e){} $("dfExclude").value=ex.join("\n"); })();
+async function zupdateName(id,name){
+  const r=await fetch(BASE+"/Product/UpdateProduct?id="+encodeURIComponent(id),{method:"POST",headers:{...headers(),"Content-Type":"application/json"},body:JSON.stringify({name:name})});
+  const j=await r.json().catch(()=>({})); if(j.resCode!=="200")throw new Error(j.resDesc||("HTTP "+r.status)); return j;
+}
+function dfIsDefect(p){ const sku=String(p.sku||"").trim().toLowerCase(); return sku.endsWith("df")||/\((?:defect|ตำหนิ)\)/i.test(p.name||""); }
+function dfNewName(name,prefix){ let n=String(name==null?"":name).trim(); n=n.replace(/\s*[-–—]?\s*\((?:defect|ตำหนิ)\)\s*/ig," "); n=n.replace(/\s{2,}/g," ").trim(); n=n.replace(/^\[ตำหนิ\]\s*/,"").trim(); return (prefix||"")+n; }
+function dfExcSet(){ return new Set($("dfExclude").value.split(/[\s,;]+/).map(s=>s.trim().toLowerCase()).filter(Boolean)); }
+function dfRecompute(){
+  const prefix=$("dfPrefix").value, exc=dfExcSet();
+  DF_ROWS=PRODUCTS.filter(dfIsDefect).map(p=>{ const nn=dfNewName(p.name,prefix); let st; if(exc.has(String(p.sku||"").trim().toLowerCase()))st="excl"; else if(nn===String(p.name||"").trim())st="skip"; else st="change"; return {p,oldName:p.name||"",newName:nn,st}; });
+  dfKpis(); dfRender();
+}
+function dfKpis(){
+  $("dfFound").textContent=DF_ROWS.length.toLocaleString();
+  const nch=DF_ROWS.filter(r=>r.st==="change").length, nex=DF_ROWS.filter(r=>r.st==="excl").length, nsk=DF_ROWS.filter(r=>r.st==="skip").length;
+  $("dfChange").textContent=nch.toLocaleString(); $("dfExcl").textContent=nex.toLocaleString(); $("dfSame").textContent=nsk.toLocaleString();
+  $("btnDf").disabled=!nch; $("btnDf").textContent='✏️ เปลี่ยนชื่อ Defect '+nch.toLocaleString()+' รายการ (เฉพาะที่ "จะเปลี่ยน")';
+  const bar=$("dfBar"); if(nch){ bar.className="okbox"; bar.innerHTML='พร้อมเปลี่ยน <b>'+nch.toLocaleString()+'</b> · ยกเว้น <b>'+nex+'</b> · ข้าม <b>'+nsk+'</b> — <b>ยังไม่เปลี่ยนจนกว่าจะกดปุ่มเขียว</b>'; } else { bar.className="warn"; bar.textContent="ไม่มีรายการที่ต้องเปลี่ยน (อาจเปลี่ยนไปแล้ว หรือยังไม่โหลด)"; }
+}
+function dfRender(){
+  const q=$("dfSearch").value.trim().toLowerCase(), f=$("dfFilter").value;
+  let rows=DF_ROWS; if(f!=="all")rows=rows.filter(r=>r.st===f); if(q)rows=rows.filter(r=>(String(r.p.sku||"")+" "+r.oldName+" "+r.newName).toLowerCase().includes(q));
+  const L={change:'<span class="st change">จะเปลี่ยน</span>',skip:'<span class="st skip">เหมือนเดิม</span>',excl:'<span class="st excl">ยกเว้น</span>'};
+  $("dfRows").innerHTML=rows.slice(0,2000).map(r=>'<tr><td><code>'+esc(r.p.sku)+'</code></td><td class="old">'+esc(r.oldName)+'</td><td class="new">'+(r.st==="change"?esc(r.newName):'<span style="color:#64748b">—</span>')+'</td><td>'+L[r.st]+'</td></tr>').join("")+(rows.length>2000?'<tr><td colspan="4" class="muted" style="text-align:center">...แสดง 2,000 จาก '+rows.length.toLocaleString()+'</td></tr>':"");
+}
+$("dfPrefix").oninput=dfRecompute;
+$("dfExclude").oninput=function(){ try{localStorage.setItem(DF_EXC_KEY,JSON.stringify($("dfExclude").value.split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean)));}catch(e){} dfRecompute(); };
+$("dfSearch").oninput=dfRender; $("dfFilter").onchange=dfRender;
+$("btnDf").onclick=function(){
+  const items=DF_ROWS.filter(r=>r.st==="change"); if(!items.length)return;
+  const exc=DF_ROWS.filter(r=>r.st==="excl").map(r=>r.p.sku);
+  $("ovTitle").textContent="ยืนยันเปลี่ยนชื่อ Defect";
+  $("ovBody").innerHTML='จะเปลี่ยนชื่อ <b style="color:#86efac">'+items.length.toLocaleString()+'</b> รายการ'+(exc.length?'<div class="muted" style="margin-top:8px">ยกเว้น '+exc.length+' SKU: '+exc.map(esc).join(", ")+'</div>':"")+'<div class="muted" style="margin-top:8px">ตัวอย่าง:<br>'+esc(items[0].oldName)+'<br>→ <b style="color:#86efac">'+esc(items[0].newName)+'</b></div>';
+  $("ovWarn").textContent="แก้เฉพาะชื่อสินค้า · ไม่แตะ tag/ราคา/สต๊อก/รูป · เปลี่ยนจริงทันทีที่กด";
+  pendingAction=async function(){ await dfRunBatch(items); dfRecompute(); reindex(); renderSummary(); };
+  $("ov").classList.add("show");
+};
+async function dfRunBatch(items){
+  $("runBarWrap").classList.remove("hide"); $("log").classList.remove("hide"); $("log").textContent="";
+  document.querySelectorAll(".pane button").forEach(function(b){b.disabled=true;});
+  log("เริ่มเปลี่ยนชื่อ Defect · "+items.length+" รายการ");
+  let done=0,ok=0,fail=0; const fails=[]; const CONC=5; let i=0;
+  async function w(){ while(i<items.length){ const it=items[i++]; let s=false; for(let a=0;a<3;a++){ try{ await zupdateName(it.p.id,it.newName); s=true; break; }catch(e){ if(a===2)fails.push(it.p.sku+": "+e.message); else await sleep(500);} } if(s){ok++; it.p.name=it.newName;} else fail++; done++; if(done%10===0||done===items.length){ $("runBar").style.width=(done/items.length*100)+"%"; log("..."+done+"/"+items.length+" (สำเร็จ "+ok+", พลาด "+fail+")");} } }
+  await Promise.all(Array.from({length:CONC},w));
+  log("\n✅ เสร็จ · สำเร็จ "+ok+" · พลาด "+fail); if(fails.length)log("พลาด:\n"+fails.slice(0,30).join("\n"));
+  document.querySelectorAll(".pane button").forEach(function(b){b.disabled=false;});
 }
 </script>
 </body>

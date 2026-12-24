@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ISRD Hub">
+<title>ISRD Hub — ศูนย์รวมแอป</title>
+<!-- PWA manifest ฝังในไฟล์ (ติดตั้งบน Android ได้ / iOS ใช้ Add to Home Screen) -->
+<link rel="manifest" href='data:application/json,{"name":"ISRD Hub","short_name":"ISRD","start_url":".","display":"standalone","background_color":"%230f172a","theme_color":"%230f766e","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 192 192%27%3E%3Crect width=%27192%27 height=%27192%27 rx=%2740%27 fill=%27%230f766e%27/%3E%3Ctext x=%2796%27 y=%27128%27 font-size=%2790%27 font-family=%27Arial%27 font-weight=%27bold%27 fill=%27white%27 text-anchor=%27middle%27%3EIS%3C/text%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}'>
+<style>
+  :root{
+    --brand:#0f766e; --brand-2:#0ea5a3; --brand-ink:#ffffff;
+    --bg:#f1f5f9; --card:#ffffff; --ink:#0f172a; --muted:#64748b;
+    --line:#e2e8f0; --line-2:#cbd5e1; --shadow:0 1px 3px rgba(15,23,42,.08),0 1px 2px rgba(15,23,42,.04);
+    --shadow-lg:0 10px 25px rgba(15,23,42,.10);
+    --chip:#e2e8f0; --chip-ink:#334155; --disabled:#94a3b8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0b1220; --card:#111a2b; --ink:#e5edf7; --muted:#8aa0b8;
+      --line:#1e2b40; --line-2:#2a3a54; --shadow:0 1px 3px rgba(0,0,0,.4);
+      --shadow-lg:0 12px 30px rgba(0,0,0,.5); --chip:#1c2a41; --chip-ink:#b9cbe2; --disabled:#4a5b73;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0b1220; --card:#111a2b; --ink:#e5edf7; --muted:#8aa0b8;
+    --line:#1e2b40; --line-2:#2a3a54; --shadow:0 1px 3px rgba(0,0,0,.4);
+    --shadow-lg:0 12px 30px rgba(0,0,0,.5); --chip:#1c2a41; --chip-ink:#b9cbe2; --disabled:#4a5b73;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:'Sarabun','Prompt',-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans Thai',Roboto,sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.5;
+    -webkit-font-smoothing:antialiased; padding-bottom:env(safe-area-inset-bottom);
+  }
+  /* Header */
+  header{
+    background:linear-gradient(135deg,var(--brand),var(--brand-2));
+    color:var(--brand-ink); padding:calc(16px + env(safe-area-inset-top)) 16px 44px;
+    position:relative; overflow:hidden;
+  }
+  header::after{content:"";position:absolute;right:-40px;top:-40px;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.08)}
+  .h-top{display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative;z-index:1}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:40px;height:40px;border-radius:11px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-weight:800;font-size:16px;letter-spacing:.5px;border:1px solid rgba(255,255,255,.25)}
+  .brand h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.2px}
+  .brand p{margin:0;font-size:12px;opacity:.85}
+  .icon-btn{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center}
+  .icon-btn:active{transform:scale(.94)}
+  .greet{position:relative;z-index:1;margin-top:14px;font-size:14px;opacity:.95}
+  /* Controls */
+  .wrap{max-width:760px;margin:0 auto;padding:0 16px}
+  .controls{margin-top:-28px;position:relative;z-index:2}
+  .search{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:13px 14px 13px 42px;font-size:15px;box-shadow:var(--shadow);font-family:inherit}
+  .search::placeholder{color:var(--muted)}
+  .search-box{position:relative}
+  .search-box svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted)}
+  .filters{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .filters::-webkit-scrollbar{display:none}
+  .chip{white-space:nowrap;border:1px solid var(--line-2);background:var(--chip);color:var(--chip-ink);border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
+  .chip[aria-pressed="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .chip:active{transform:scale(.96)}
+  /* Sections */
+  main{max-width:760px;margin:0 auto;padding:8px 16px 40px}
+  .sec-title{font-size:13px;font-weight:700;color:var(--muted);text-transform:none;margin:22px 4px 10px;display:flex;align-items:center;gap:8px}
+  .sec-title .count{font-weight:600;color:var(--muted);opacity:.7;font-size:12px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  @media(min-width:560px){.grid{grid-template-columns:repeat(3,1fr)}}
+  .tile{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-decoration:none;color:inherit;
+    display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow);transition:.16s;position:relative;min-height:118px;cursor:pointer;
+  }
+  .tile:active{transform:scale(.97)}
+  @media(hover:hover){.tile:hover{box-shadow:var(--shadow-lg);border-color:var(--line-2);transform:translateY(-2px)}}
+  .tile .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:23px;background:color-mix(in srgb,var(--brand) 12%,transparent)}
+  .tile h3{margin:0;font-size:14.5px;font-weight:700;line-height:1.3}
+  .tile p{margin:0;font-size:11.5px;color:var(--muted);line-height:1.4}
+  .tile .go{margin-top:auto;font-size:11px;color:var(--brand);font-weight:700;display:flex;align-items:center;gap:4px}
+  .tile.pending{opacity:.72;cursor:default;border-style:dashed}
+  .tile.pending:active{transform:none}
+  .tile.pending .go{color:var(--disabled)}
+  .badge{position:absolute;top:10px;right:10px;font-size:9.5px;font-weight:800;padding:3px 7px;border-radius:999px;letter-spacing:.3px}
+  .badge.new{background:#f59e0b;color:#3a2600}
+  .badge.set{background:var(--chip);color:var(--chip-ink)}
+  .empty{text-align:center;color:var(--muted);padding:40px 16px;font-size:14px}
+  footer{max-width:760px;margin:0 auto;padding:8px 16px 30px;color:var(--muted);font-size:12px;text-align:center;line-height:1.7}
+  .tip{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:6px 0 16px;font-size:12.5px;color:var(--muted);display:flex;gap:10px;align-items:flex-start}
+  .tip b{color:var(--ink)}
+  kbd{background:var(--chip);border:1px solid var(--line-2);border-radius:5px;padding:1px 6px;font-size:11px;font-family:inherit;color:var(--chip-ink)}
+</style>
+</head>
+<body>
+<!-- ══════════════════════════════════════════════════════════════
+     ⚙️ แก้ตรงนี้ที่เดียว: รายชื่อแอป + URL (เพิ่ม/ลบ/แก้ได้เลย)
+     - url:'' = แอปนั้นจะขึ้น "รอตั้งค่า URL" (กดไม่ได้) จนกว่าจะเติม URL
+     - group : คลัง | ขาย | จัดซื้อ | บัญชี | ติดตาม | ทีม
+     - roles : ใครควรเห็น (ไว้กรอง) — ['ทุกคน'] = เห็นหมด
+     ══════════════════════════════════════════════════════════════ -->
+<script>
+const APP_VERSION = "2.0";
+const APPS = [
+  // -- คลังสินค้า --
+  { name:"นับสต๊อก (Stock Take)", desc:"ยิงบาร์โค้ดตรวจนับสินค้าแต่ละสาขา", icon:"📦",
+    url:"https://sukyohthintham.github.io/isrd-stocktake/", group:"คลัง", roles:["ทุกคน"] },
+  { name:"Pick & Pack (แพ็คส่งสาขา)", desc:"หยิบ/รีเช็ค/แจกงาน แทนใบหยิบกระดาษ", icon:"🛒",
+    url:"https://inspiration-dashboard.netlify.app/dashboard/pickpack", group:"คลัง", roles:["ทุกคน"] },
+  { name:"เบิกสินค้า / อุปกรณ์", desc:"ใบเบิกของใช้-อุปกรณ์ ระหว่างสาขา", icon:"🧾",
+    url:"https://inspiration-stock.vercel.app/requisition.html", group:"คลัง", roles:["ทุกคน"], badge:"ใหม่" },
+  { name:"เช็คสต๊อก (Stock Check)", desc:"ค้นหายอดคงเหลือ รายสาขา บนมือถือ", icon:"🔍",
+    url:"", group:"คลัง", roles:["ทุกคน"] },
+  { name:"ปริ้นบาร์โค้ด / ป้ายราคา", desc:"Code128 ป้ายเทอร์มอล 50x25", icon:"🏷️",
+    url:"https://sukyohthintham.github.io/isrd-apps/barcode_printer_12.html", group:"คลัง", roles:["ทุกคน"] },
+  { name:"Smart Replenishment", desc:"AI แนะนำเติมสาขา + ตัดสต็อก realtime", icon:"🤖",
+    url:"https://inspiration-dashboard.netlify.app/dashboard/replenish-store", group:"คลัง", roles:["หัวหน้า","แอดมิน"], badge:"ใหม่" },
+  { name:"Audit Stock Planner", desc:"วางแผนทีมออกตรวจนับหน้าร้าน", icon:"🗺️",
+    url:"", group:"คลัง", roles:["หัวหน้า","แอดมิน"] },
+  { name:"WMS Dashboard", desc:"ภาพรวมคลังสินค้า", icon:"🏭",
+    url:"https://sukyohthintham.github.io/wms-dashboard/wms.html", group:"คลัง", roles:["หัวหน้า","แอดมิน"] },
+
+  // -- การขาย / วิเคราะห์ --
+  { name:"Sale Dashboard", desc:"ยอดขาย-สต๊อก-แคมเปญ รายสาขา", icon:"📊",
+    url:"https://inspiration-dashboard.netlify.app/dashboard", group:"ขาย", roles:["หัวหน้า","แอดมิน","ขาย"] },
+  { name:"Report แพ็คออนไลน์", desc:"ติดตามแพ็คส่งลูกค้า (Fulfillment)", icon:"📮",
+    url:"https://inspiration-dashboard.netlify.app/dashboard/pack-online", group:"ขาย", roles:["ขาย","แอดมิน"] },
+  { name:"Multibrand Dashboard", desc:"Stock MB + ยอดค้าส่งรายสาขา", icon:"🏬",
+    url:"https://inspiration-dashboard.netlify.app/dashboard/multibrand", group:"ขาย", roles:["หัวหน้า","แอดมิน","ขาย"] },
+  { name:"Online Sales / Top Sale", desc:"รวมศูนย์ข้อมูลขายออนไลน์", icon:"🛍️",
+    url:"https://inspiration-dashboard.netlify.app/dashboard/online-sales", group:"ขาย", roles:["หัวหน้า","แอดมิน","ขาย"] },
+
+  // -- จัดซื้อ --
+  { name:"ขอสั่งซื้อ (Purchase Request)", desc:"ขออนุมัติจัดซื้อ บน inspiration-stock", icon:"🧷",
+    url:"https://inspiration-stock.vercel.app/", group:"จัดซื้อ", roles:["จัดซื้อ","แอดมิน"] },
+  { name:"Zort Stock Sync", desc:"ดึงสต๊อก ~40 สาขาจาก Zort อัตโนมัติ", icon:"🔄",
+    url:"https://inspiration-dashboard.netlify.app/dashboard/zort-upload", group:"จัดซื้อ", roles:["แอดมิน"] },
+
+  // -- ติดตาม / โลจิสติกส์ --
+  { name:"ISRD China Tracking", desc:"ติดตามสินค้านำเข้าจากจีน", icon:"🚢",
+    url:"https://sukyohthintham.github.io/isrd-apps/", group:"ติดตาม", roles:["ทุกคน"] },
+  { name:"CCTV Audit", desc:"ตรวจปัญหาหน้าร้านจากกล้อง + Action Plan", icon:"📹",
+    url:"https://inspiration-dashboard.netlify.app/dashboard/cctv", group:"ติดตาม", roles:["หัวหน้า","แอดมิน"] },
+
+  // -- บัญชี / เอกสาร --
+  { name:"บัญชี (Invoice/PO)", desc:"ใบแจ้งหนี้ ใบสั่งซื้อ รายจ่าย", icon:"🧮",
+    url:"", group:"บัญชี", roles:["บัญชี","แอดมิน"] },
+
+  // -- ทีม / HR --
+  { name:"HR Tracker", desc:"ติดตามงาน/เอกสารบุคคล", icon:"👤",
+    url:"https://hr-tracker.netlify.app/", group:"ทีม", roles:["หัวหน้า","แอดมิน"] },
+  { name:"แบบทดสอบทีมคลัง", desc:"ประเมินความรู้พนักงานคลัง", icon:"🎓",
+    url:"", group:"ทีม", roles:["ทุกคน"] },
+  { name:"Task Tracker", desc:"ติดตามงาน-โปรเจกต์ในทีม", icon:"✅",
+    url:"", group:"ทีม", roles:["หัวหน้า","แอดมิน"] },
+
+  // -- ส่วนกลาง / ระบบ --
+  { name:"แชทบอทช่วยหน้าร้าน", desc:"AI Helpdesk ตอบเด็กหน้าร้านนอกเวลา", icon:"💬",
+    url:"", group:"ส่วนกลาง", roles:["ทุกคน"] },
+  { name:"ระบบ Auth / สิทธิ์ผู้ใช้", desc:"จัดการผู้ใช้ + สิทธิ์การเข้าถึง", icon:"🔐",
+    url:"", group:"ส่วนกลาง", roles:["แอดมิน"] },
+];
+// ลำดับกลุ่มที่จะแสดง + ไอคอนหัวข้อ
+const GROUPS = [
+  {key:"คลัง", label:"คลังสินค้า", icon:"🏬"},
+  {key:"ขาย", label:"การขาย & วิเคราะห์", icon:"📈"},
+  {key:"จัดซื้อ", label:"จัดซื้อ", icon:"🛒"},
+  {key:"ติดตาม", label:"ติดตาม & โลจิสติกส์", icon:"🚚"},
+  {key:"บัญชี", label:"บัญชี & เอกสาร", icon:"📁"},
+  {key:"ทีม", label:"ทีม & HR", icon:"👥"},
+  {key:"ส่วนกลาง", label:"ส่วนกลาง & ระบบ", icon:"⚙️"},
+];
+const ROLES = ["ทุกคน","หัวหน้า","แอดมิน","ขาย","จัดซื้อ","บัญชี"];
+</script>
+
+<header>
+  <div class="wrap">
+    <div class="h-top">
+      <div class="brand">
+        <div class="logo">IS</div>
+        <div>
+          <h1>ISRD Hub</h1>
+          <p>ศูนย์รวมแอปทั้งหมด (22 ระบบ) · Inspiration Design</p>
+        </div>
+      </div>
+      <button class="icon-btn" id="themeBtn" title="สลับโหมดสว่าง/มืด" aria-label="สลับธีม">🌓</button>
+    </div>
+    <div class="greet" id="greet">แตะแอปที่ต้องการเพื่อเปิดใช้งานได้เลย</div>
+  </div>
+</header>
+
+<div class="wrap controls">
+  <div class="search-box">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+    <input class="search" id="search" type="search" placeholder="ค้นหาแอป… เช่น สต๊อก, เบิก, ขาย" autocomplete="off">
+  </div>
+  <div class="filters" id="roleFilters"></div>
+</div>
+
+<div class="wrap">
+  <div class="tip">
+    <span style="font-size:16px">📲</span>
+    <div><b>ติดตั้งลงมือถือ:</b> เปิดหน้านี้ในเบราว์เซอร์ → กดปุ่ม "แชร์" → <b>"เพิ่มไปยังหน้าจอโฮม"</b> จะได้ไอคอน ISRD เปิดแอปเดียวจบ เข้าถึงทุกเว็บได้เลย</div>
+  </div>
+</div>
+
+<main id="main"></main>
+
+<footer>
+  ISRD Hub v<span id="ver"></span> · แก้รายชื่อแอป/URL ได้ที่ส่วน <kbd>APPS</kbd> บนสุดของไฟล์<br>
+  สร้างเพื่อทีม Inspiration Design 🏆
+</footer>
+
+<script>
+  // ---------- Theme ----------
+  const themeBtn = document.getElementById('themeBtn');
+  function currentTheme(){
+    try{ const s=localStorage.getItem('isrd_hub_theme'); if(s) return s; }catch(e){}
+    return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function applyTheme(t){ document.documentElement.setAttribute('data-theme', t); try{localStorage.setItem('isrd_hub_theme',t);}catch(e){} }
+  applyTheme(currentTheme());
+  themeBtn.onclick = ()=> applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
+
+  // ---------- Role filter ----------
+  let activeRole = 'ทุกคน';
+  try{ const r=localStorage.getItem('isrd_hub_role'); if(r&&ROLES.includes(r)) activeRole=r; }catch(e){}
+  const rf = document.getElementById('roleFilters');
+  ROLES.forEach(r=>{
+    const b=document.createElement('button');
+    b.className='chip'; b.textContent = r==='ทุกคน'?'ทุกแอป':r;
+    b.setAttribute('aria-pressed', r===activeRole);
+    b.onclick=()=>{ activeRole=r; try{localStorage.setItem('isrd_hub_role',r);}catch(e){}
+      [...rf.children].forEach(c=>c.setAttribute('aria-pressed', c===b)); render(); };
+    rf.appendChild(b);
+  });
+
+  // ---------- Render ----------
+  const search = document.getElementById('search');
+  const main = document.getElementById('main');
+  document.getElementById('ver').textContent = APP_VERSION;
+
+  function visibleForRole(app){
+    if(activeRole==='ทุกคน') return true;
+    if(app.roles.includes('ทุกคน')) return true;
+    return app.roles.includes(activeRole);
+  }
+  function matchSearch(app,q){
+    if(!q) return true;
+    return (app.name+' '+app.desc+' '+app.group).toLowerCase().includes(q);
+  }
+  function tile(app){
+    const pending = !app.url;
+    const el = document.createElement(pending?'div':'a');
+    el.className = 'tile'+(pending?' pending':'');
+    if(!pending){ el.href=app.url; el.target='_blank'; el.rel='noopener'; }
+    el.innerHTML = `
+      <div class="ic">${app.icon}</div>
+      <h3>${app.name}</h3>
+      <p>${app.desc}</p>
+      <div class="go">${pending?'รอตั้งค่า URL':'เปิดแอป ›'}</div>
+      ${app.badge?`<span class="badge new">${app.badge}</span>`:(pending?`<span class="badge set">ตั้งค่า</span>`:'')}
+    `;
+    return el;
+  }
+  function render(){
+    const q = (search.value||'').trim().toLowerCase();
+    main.innerHTML='';
+    let shown=0;
+    GROUPS.forEach(g=>{
+      const items = APPS.filter(a=>a.group===g.key && visibleForRole(a) && matchSearch(a,q));
+      if(!items.length) return;
+      shown+=items.length;
+      const t=document.createElement('div'); t.className='sec-title';
+      t.innerHTML=`<span>${g.icon} ${g.label}</span><span class="count">${items.length}</span>`;
+      main.appendChild(t);
+      const grid=document.createElement('div'); grid.className='grid';
+      items.forEach(a=>grid.appendChild(tile(a)));
+      main.appendChild(grid);
+    });
+    if(!shown){
+      const e=document.createElement('div'); e.className='empty';
+      e.innerHTML='🤷‍♂️ ไม่พบแอปที่ค้นหา<br><small>ลองคำอื่น หรือกด "ทุกแอป"</small>';
+      main.appendChild(e);
+    }
+  }
+  search.addEventListener('input', render);
+  render();
+</script>
+</body>
+</html>

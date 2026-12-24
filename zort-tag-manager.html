@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zort Tag Manager — ISRD</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--ink:#e2e8f0;--dim:#94a3b8;--vio:#7c3aed;--grn:#16a34a;--red:#dc2626;--amber:#d97706;--blue:#2563eb;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;font-size:14px;}
+  .wrap{max-width:1000px;margin:0 auto;padding:14px;}
+  h1{font-size:19px;margin:0 0 2px;display:flex;align-items:center;gap:8px;}
+  .sub{color:var(--dim);font-size:12px;margin-bottom:14px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;}
+  label{display:block;font-size:11px;color:var(--dim);margin:6px 0 3px;}
+  input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:9px 10px;font-size:13px;font-family:inherit;}
+  textarea{min-height:120px;resize:vertical;font-family:ui-monospace,monospace;font-size:12px;}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--vio);}
+  .row{display:flex;gap:10px;flex-wrap:wrap;}
+  .row>div{flex:1;min-width:150px;}
+  button{font-family:inherit;font-size:13px;font-weight:700;border:none;border-radius:9px;padding:10px 16px;cursor:pointer;color:#fff;background:var(--vio);}
+  button:disabled{opacity:.45;cursor:not-allowed;}
+  button.g{background:var(--grn);} button.r{background:var(--red);} button.b{background:var(--blue);} button.ghost{background:#334155;color:var(--ink);} button.sm{padding:6px 11px;font-size:12px;}
+  .kpis{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0;}
+  .kpi{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 14px;flex:1;min-width:110px;}
+  .kpi .l{font-size:10px;color:var(--dim);} .kpi .n{font-size:20px;font-weight:800;margin-top:2px;}
+  .bar{height:8px;background:var(--bg);border-radius:6px;overflow:hidden;margin:8px 0;}
+  .bar>i{display:block;height:100%;background:var(--vio);width:0;transition:width .2s;}
+  .tabs{display:flex;gap:6px;margin:4px 0 12px;flex-wrap:wrap;}
+  .tabs button{background:#273449;color:var(--dim);}
+  .tabs button.on{background:var(--vio);color:#fff;}
+  .pane{display:none;} .pane.on{display:block;}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;}
+  .toolbar input{flex:1;min-width:160px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{text-align:left;color:var(--dim);font-size:11px;font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);}
+  td{padding:7px 8px;border-bottom:1px solid #26334a;vertical-align:top;}
+  tr.sel{background:rgba(124,58,237,.14);}
+  .tagname{font-weight:600;word-break:break-word;}
+  .cnt{font-variant-numeric:tabular-nums;color:var(--amber);font-weight:700;text-align:right;}
+  .chip{display:inline-block;font-size:10px;background:#334155;color:var(--dim);border-radius:5px;padding:1px 6px;margin:1px;}
+  .expand{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:4px 0 2px;max-height:220px;overflow:auto;font-size:12px;}
+  .expand .sku{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid #26334a;}
+  .expand .sku code{color:var(--amber);font-family:ui-monospace,monospace;min-width:120px;}
+  .tablewrap{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;}
+  .muted{color:var(--dim);font-size:12px;}
+  .log{font-family:ui-monospace,monospace;font-size:11px;background:#0b1220;border:1px solid var(--line);border-radius:8px;padding:8px;max-height:150px;overflow:auto;white-space:pre-wrap;margin-top:8px;}
+  .hide{display:none;}
+  .ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;}
+  .ov.show{display:flex;}
+  .modal{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:460px;width:100%;}
+  .modal h3{margin:0 0 8px;font-size:16px;} .modal .list{max-height:200px;overflow:auto;margin:10px 0;font-size:12px;}
+  .warn{background:rgba(217,119,6,.12);border:1px solid var(--amber);border-radius:8px;padding:8px 10px;font-size:12px;color:#fcd34d;margin:8px 0;}
+  .okbox{background:rgba(22,163,74,.12);border:1px solid var(--grn);border-radius:8px;padding:8px 10px;font-size:12px;color:#86efac;margin:8px 0;}
+  a{color:#60a5fa;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏷️ Zort Tag Manager</h1>
+  <div class="sub">ลบ / เพิ่ม / เปลี่ยนชื่อ Tag สินค้าใน Zort ทีละหลาย SKU (ที่ Zort ทำทีเดียวไม่ได้) — แก้เฉพาะ tag ไม่แตะชื่อ/ราคา/สต๊อก/รูป</div>
+
+  <!-- CONFIG -->
+  <div class="card" id="cfgCard">
+    <div class="row">
+      <div><label>Store name (อีเมลร้าน)</label><input id="cStore" placeholder="xxx@gmail.com"></div>
+      <div><label>API Key</label><input id="cKey" type="password" placeholder="apikey"></div>
+      <div><label>API Secret</label><input id="cSec" type="password" placeholder="apisecret"></div>
+    </div>
+    <div class="muted" style="margin-top:6px">🔒 คีย์เก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น (localStorage) ไม่ถูกฝังในไฟล์/ไม่ส่งไปไหนนอกจาก Zort</div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button id="btnLoad">🔌 เชื่อมต่อ & โหลดสินค้า</button>
+      <button class="ghost" id="btnForget">ลืมคีย์</button>
+    </div>
+    <div class="bar hide" id="loadBarWrap"><i id="loadBar"></i></div>
+    <div class="muted" id="loadMsg"></div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="card hide" id="mainCard">
+    <div class="kpis">
+      <div class="kpi"><div class="l">สินค้าทั้งหมด</div><div class="n" id="kProd">0</div></div>
+      <div class="kpi"><div class="l">ติด tag</div><div class="n" id="kTagged">0</div></div>
+      <div class="kpi"><div class="l">tag ทั้งหมด</div><div class="n" id="kTags">0</div></div>
+      <div class="kpi"><div class="l">เลือกจะลบ</div><div class="n" id="kSel" style="color:#f87171">0</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="on" data-tab="del">🗑️ ลบ tag</button>
+      <button data-tab="add">➕ เพิ่ม tag ให้ SKU</button>
+      <button data-tab="ren">✏️ เปลี่ยนชื่อ tag</button>
+    </div>
+
+    <!-- PANE: DELETE -->
+    <div class="pane on" id="paneDel">
+      <div class="toolbar">
+        <input id="search" placeholder="🔍 ค้นหา tag...">
+        <select id="sortBy" style="max-width:150px">
+          <option value="count">เรียง: จำนวนมาก→น้อย</option>
+          <option value="name">เรียง: ชื่อ A→Z</option>
+        </select>
+        <button class="ghost sm" id="btnClear">ล้างที่เลือก</button>
+      </div>
+      <div class="tablewrap">
+        <table><thead><tr><th style="width:34px"></th><th>Tag</th><th style="width:70px;text-align:right">สินค้า</th><th style="width:60px"></th></tr></thead>
+        <tbody id="tagRows"></tbody></table>
+      </div>
+      <div class="warn hide" id="selBar"></div>
+      <div style="margin-top:10px"><button class="r" id="btnRemove" disabled>🗑️ ลบ tag ที่เลือก</button></div>
+    </div>
+
+    <!-- PANE: ADD -->
+    <div class="pane" id="paneAdd">
+      <label>รายการ SKU (วางจาก Excel ได้ — ขึ้นบรรทัดใหม่/คอมมา/เว้นวรรค คั่นได้)</label>
+      <textarea id="addSkus" placeholder="A0001&#10;A0002&#10;NTJA0004DB00FF ..."></textarea>
+      <div class="row" style="margin-top:8px">
+        <div style="flex:2"><label>Tag ที่จะเพิ่ม</label><input id="addTag" placeholder="เช่น Clearance 200 / เฉพาะสาขาสยาม" list="tagList"></div>
+        <div style="flex:0 0 auto;display:flex;align-items:flex-end"><button class="b" id="btnCheckAdd">ตรวจรายการ</button></div>
+      </div>
+      <datalist id="tagList"></datalist>
+      <div id="addInfo" class="muted" style="margin-top:8px"></div>
+      <div style="margin-top:10px"><button class="g" id="btnAdd" disabled>➕ เพิ่ม tag ให้ SKU ที่เจอ</button></div>
+    </div>
+
+    <!-- PANE: RENAME -->
+    <div class="pane" id="paneRen">
+      <div class="row">
+        <div><label>Tag เดิม (ที่จะเปลี่ยน)</label><input id="renOld" placeholder="พิมพ์/เลือก tag เดิม" list="tagList"></div>
+        <div><label>ชื่อ Tag ใหม่</label><input id="renNew" placeholder="ชื่อใหม่"></div>
+      </div>
+      <div class="muted" style="margin-top:6px">= ลบ tag เดิม + ใส่ tag ใหม่ ให้ทุกสินค้าที่มี tag เดิม (ทีเดียว) · tag อื่นคงเดิม</div>
+      <div id="renInfo" class="muted" style="margin-top:8px"></div>
+      <div style="margin-top:10px"><button class="b" id="btnRen" disabled>✏️ เปลี่ยนชื่อ tag</button></div>
+    </div>
+
+    <div class="bar hide" id="runBarWrap"><i id="runBar"></i></div>
+    <div class="log hide" id="log"></div>
+    <button class="ghost sm" id="btnReload" style="margin-top:8px">↻ โหลดข้อมูลใหม่</button>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="ov" id="ov"><div class="modal">
+  <h3 id="ovTitle">ยืนยัน</h3>
+  <div id="ovBody"></div>
+  <div class="warn" id="ovWarn"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button class="ghost" id="ovCancel">ยกเลิก</button>
+    <button class="r" id="ovGo">ทำเลย</button>
+  </div>
+</div></div>
+
+<script>
+const BASE="https://open-api.zortout.com/v4";
+const $=id=>document.getElementById(id);
+const CFG_KEY="zort_tagmgr_cfg";
+let PRODUCTS=[], TAGMAP=new Map(), SKUMAP=new Map(), SELECTED=new Set(), expanded=null;
+let pendingAction=null; // function to run on confirm
+
+// ---- config ----
+function loadCfg(){ try{const c=JSON.parse(localStorage.getItem(CFG_KEY)||"{}");$("cStore").value=c.store||"";$("cKey").value=c.key||"";$("cSec").value=c.sec||"";}catch(e){} }
+function saveCfg(){ localStorage.setItem(CFG_KEY,JSON.stringify({store:$("cStore").value.trim(),key:$("cKey").value.trim(),sec:$("cSec").value.trim()})); }
+function headers(){ return {storename:$("cStore").value.trim(),apikey:$("cKey").value.trim(),apisecret:$("cSec").value.trim()}; }
+loadCfg();
+$("btnForget").onclick=()=>{ localStorage.removeItem(CFG_KEY);$("cKey").value="";$("cSec").value="";log("ลืมคีย์แล้ว"); };
+function log(m){ const el=$("log");el.classList.remove("hide");el.textContent+=m+"\n";el.scrollTop=el.scrollHeight; }
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+// ---- api ----
+async function zget(path,params){ const q=new URLSearchParams(params).toString(); const r=await fetch(BASE+path+"?"+q,{headers:headers()}); if(!r.ok)throw new Error("HTTP "+r.status); return r.json(); }
+async function zupdate(id,tag){
+  const r=await fetch(BASE+"/Product/UpdateProduct?id="+encodeURIComponent(id),{method:"POST",headers:{...headers(),"Content-Type":"application/json"},body:JSON.stringify({tag:tag})});
+  const j=await r.json().catch(()=>({})); if(j.resCode!=="200")throw new Error(j.resDesc||("HTTP "+r.status)); return j;
+}
+
+// ---- load ----
+async function loadAll(){
+  if(!$("cStore").value.trim()||!$("cKey").value.trim()||!$("cSec").value.trim()){ alert("กรอก Store/API Key/Secret ให้ครบ");return; }
+  saveCfg(); $("btnLoad").disabled=true; $("loadBarWrap").classList.remove("hide"); $("loadMsg").textContent="กำลังเชื่อมต่อ...";
+  try{
+    const first=await zget("/Product/GetProducts",{showinactive:"true",limit:1,page:1});
+    const total=first.count||0, pages=Math.ceil(total/200);
+    const all=new Array(pages); let done=0,p=1; const CONC=6;
+    async function w(){ while(p<=pages){ const pg=p++; for(let a=0;a<3;a++){ try{ const d=await zget("/Product/GetProducts",{showinactive:"true",limit:200,page:pg}); all[pg-1]=d.list||[]; break; }catch(e){ if(a===2)all[pg-1]=[]; else await sleep(600);} } done++; $("loadBar").style.width=(done/pages*100)+"%"; $("loadMsg").textContent="โหลด "+done+"/"+pages+" หน้า..."; } }
+    await Promise.all(Array.from({length:CONC},w));
+    PRODUCTS=all.flat().map(x=>({id:x.id,sku:x.sku,name:x.name,tag:x.tag||[]}));
+    reindex(); renderSummary(); renderTags(); fillDatalist();
+    $("mainCard").classList.remove("hide"); $("loadMsg").textContent="โหลดเสร็จ ✓ สินค้า "+PRODUCTS.length.toLocaleString()+" รายการ";
+  }catch(e){ $("loadMsg").textContent="❌ ผิดพลาด: "+e.message+" (เช็กคีย์/อินเทอร์เน็ต)"; }
+  finally{ $("btnLoad").disabled=false; }
+}
+function reindex(){
+  TAGMAP=new Map(); SKUMAP=new Map();
+  for(const pr of PRODUCTS){ for(const t of (pr.tag||[])){ if(!TAGMAP.has(t))TAGMAP.set(t,[]); TAGMAP.get(t).push(pr);} if(pr.sku)SKUMAP.set(String(pr.sku).trim().toLowerCase(),pr); }
+}
+function renderSummary(){ $("kProd").textContent=PRODUCTS.length.toLocaleString(); $("kTagged").textContent=PRODUCTS.filter(p=>(p.tag||[]).length).length.toLocaleString(); $("kTags").textContent=TAGMAP.size.toLocaleString(); }
+function fillDatalist(){ $("tagList").innerHTML=[...TAGMAP.keys()].sort().map(t=>`<option value="${esc(t)}">`).join(""); }
+
+// ---- tabs ----
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".pane").forEach(pn=>pn.classList.remove("on"));
+  $("pane"+b.dataset.tab.charAt(0).toUpperCase()+b.dataset.tab.slice(1)).classList.add("on");
+});
+
+// ---- DELETE pane ----
+function renderTags(){
+  const q=$("search").value.trim().toLowerCase(), sort=$("sortBy").value;
+  let rows=[...TAGMAP.entries()].map(([t,ps])=>({t,n:ps.length}));
+  if(q)rows=rows.filter(r=>r.t.toLowerCase().includes(q));
+  rows.sort((a,b)=> sort==="name"?a.t.localeCompare(b.t):b.n-a.n);
+  const tb=$("tagRows"); tb.innerHTML="";
+  for(const r of rows){
+    const tr=document.createElement("tr"); if(SELECTED.has(r.t))tr.className="sel";
+    tr.innerHTML=`<td><input type="checkbox" ${SELECTED.has(r.t)?"checked":""} data-tag="${esc(r.t)}"></td><td class="tagname">${esc(r.t)}</td><td class="cnt">${r.n.toLocaleString()}</td><td><button class="ghost sm" data-exp="${esc(r.t)}">ดู SKU</button></td>`;
+    tb.appendChild(tr);
+    if(expanded===r.t){ const ex=document.createElement("tr"),td=document.createElement("td"); td.colSpan=4; const ps=TAGMAP.get(r.t)||[];
+      td.innerHTML=`<div class="expand">${ps.slice(0,300).map(p=>`<div class="sku"><code>${esc(p.sku)}</code><span>${esc(p.name||"")}</span></div>`).join("")}${ps.length>300?`<div class="muted" style="padding-top:6px">...แสดง 300 จาก ${ps.length}</div>`:""}</div>`;
+      ex.appendChild(td); tb.appendChild(ex); }
+  }
+  tb.querySelectorAll("input[type=checkbox]").forEach(cb=>cb.onchange=()=>{ cb.checked?SELECTED.add(cb.dataset.tag):SELECTED.delete(cb.dataset.tag); afterSelect(); });
+  tb.querySelectorAll("button[data-exp]").forEach(bt=>bt.onclick=()=>{ expanded=expanded===bt.dataset.exp?null:bt.dataset.exp; renderTags(); });
+}
+function affectedByTags(tags){ const m=new Map(); for(const t of tags)for(const p of (TAGMAP.get(t)||[]))m.set(p.id,p); return [...m.values()]; }
+function afterSelect(){ $("kSel").textContent=SELECTED.size; const aff=affectedByTags(SELECTED); $("btnRemove").disabled=!SELECTED.size;
+  const sb=$("selBar"); if(SELECTED.size){ sb.classList.remove("hide"); sb.textContent=`เลือกลบ ${SELECTED.size} tag · กระทบสินค้า ${aff.length.toLocaleString()} รายการ`; } else sb.classList.add("hide"); renderTags(); }
+$("search").oninput=renderTags; $("sortBy").onchange=renderTags;
+$("btnClear").onclick=()=>{ SELECTED.clear(); afterSelect(); };
+$("btnLoad").onclick=loadAll; $("btnReload").onclick=loadAll;
+
+$("btnRemove").onclick=()=>{
+  const rm=new Set(SELECTED), aff=affectedByTags(SELECTED); if(!aff.length)return;
+  const items=aff.map(p=>({p,newTag:(p.tag||[]).filter(t=>!rm.has(t))}));
+  confirmRun("ลบ Tag",`จะลบ tag <b style="color:#f87171">${rm.size}</b> แบบ ออกจากสินค้า <b>${aff.length.toLocaleString()}</b> รายการ`+
+    `<div class="list">${[...rm].map(t=>`<span class="chip">${esc(t)} (${(TAGMAP.get(t)||[]).length})</span>`).join(" ")}</div>`,
+    "⚠️ ลบ tag ที่เลือกออกจริงใน Zort (tag อื่นยังอยู่ · ชื่อ/ราคา/สต๊อก/รูป ไม่เปลี่ยน)", items, ()=>{ SELECTED.clear(); });
+};
+
+// ---- ADD pane ----
+function parseSkus(txt){ return [...new Set(txt.split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean))]; }
+$("btnCheckAdd").onclick=()=>{
+  const skus=parseSkus($("addSkus").value), tag=$("addTag").value.trim();
+  if(!skus.length){ $("addInfo").textContent="วาง SKU ก่อน"; $("btnAdd").disabled=true; return; }
+  const matched=[], notfound=[], already=[];
+  for(const s of skus){ const p=SKUMAP.get(s.toLowerCase()); if(!p)notfound.push(s); else if(tag&&(p.tag||[]).includes(tag))already.push(p); else matched.push(p); }
+  $("addInfo").innerHTML=`เจอ <b>${matched.length}</b> ตัวที่จะเพิ่ม tag`+
+    (already.length?` · มี tag นี้อยู่แล้ว ${already.length} (ข้าม)`:"")+
+    (notfound.length?` · <span style="color:#f87171">ไม่พบ ${notfound.length}</span>: ${notfound.slice(0,15).map(esc).join(", ")}${notfound.length>15?"...":""}`:"");
+  $("btnAdd").disabled=!(tag&&matched.length);
+  $("btnAdd")._matched=matched; $("btnAdd")._tag=tag;
+};
+$("addTag").oninput=()=>{ $("btnAdd").disabled=true; };
+$("addSkus").oninput=()=>{ $("btnAdd").disabled=true; };
+$("btnAdd").onclick=()=>{
+  const matched=$("btnAdd")._matched||[], tag=$("btnAdd")._tag;
+  if(!matched.length||!tag)return;
+  const items=matched.map(p=>({p,newTag:[...(p.tag||[]),tag]}));
+  confirmRun("เพิ่ม Tag",`จะเพิ่ม tag "<b style="color:#86efac">${esc(tag)}</b>" ให้สินค้า <b>${matched.length}</b> รายการ`,
+    "➕ เพิ่ม tag ให้สินค้าเหล่านี้ใน Zort (tag เดิมยังอยู่)", items, ()=>{ $("addSkus").value=""; $("addTag").value=""; $("addInfo").textContent=""; });
+};
+
+// ---- RENAME pane ----
+function updateRenInfo(){ const old=$("renOld").value.trim(), nw=$("renNew").value.trim(); const ps=TAGMAP.get(old)||[];
+  $("renInfo").innerHTML = old&&TAGMAP.has(old) ? `tag "<b>${esc(old)}</b>" มี <b>${ps.length}</b> สินค้า → จะเปลี่ยนเป็น "<b style="color:#86efac">${esc(nw||"?")}</b>"` : (old?`<span style="color:#f87171">ไม่พบ tag "${esc(old)}"</span>`:"");
+  $("btnRen").disabled=!(old&&TAGMAP.has(old)&&nw&&nw!==old);
+}
+$("renOld").oninput=updateRenInfo; $("renNew").oninput=updateRenInfo;
+$("btnRen").onclick=()=>{
+  const old=$("renOld").value.trim(), nw=$("renNew").value.trim(), ps=TAGMAP.get(old)||[];
+  if(!ps.length||!nw)return;
+  const items=ps.map(p=>({p,newTag:[...new Set((p.tag||[]).map(t=>t===old?nw:t))]}));
+  confirmRun("เปลี่ยนชื่อ Tag",`เปลี่ยน "<b>${esc(old)}</b>" → "<b style="color:#86efac">${esc(nw)}</b>" ใน <b>${ps.length}</b> สินค้า`,
+    "✏️ ลบ tag เดิม + ใส่ tag ใหม่ ทีเดียว (tag อื่นคงเดิม)", items, ()=>{ $("renOld").value="";$("renNew").value="";$("renInfo").textContent=""; });
+};
+
+// ---- shared confirm + batch runner ----
+function confirmRun(title,bodyHtml,warn,items,onDone){
+  $("ovTitle").textContent=title; $("ovBody").innerHTML=bodyHtml; $("ovWarn").textContent=warn;
+  pendingAction=async()=>{ await runBatch(items); onDone&&onDone(); reindex(); renderSummary(); renderTags(); fillDatalist(); afterSelect(); };
+  $("ov").classList.add("show");
+}
+$("ovCancel").onclick=()=>{ $("ov").classList.remove("show"); pendingAction=null; };
+$("ovGo").onclick=async()=>{ $("ov").classList.remove("show"); const act=pendingAction; pendingAction=null; if(act)await act(); };
+
+async function runBatch(items){
+  $("runBarWrap").classList.remove("hide"); $("log").classList.remove("hide"); $("log").textContent="";
+  document.querySelectorAll(".pane button").forEach(b=>b.disabled=true);
+  log(`เริ่ม · ${items.length} รายการ`);
+  let done=0,ok=0,fail=0; const fails=[]; const CONC=5; let i=0;
+  async function w(){ while(i<items.length){ const it=items[i++]; let s=false;
+    for(let a=0;a<3;a++){ try{ await zupdate(it.p.id,it.newTag); s=true; break; }catch(e){ if(a===2)fails.push(it.p.sku+": "+e.message); else await sleep(500);} }
+    if(s){ ok++; it.p.tag=it.newTag; } else fail++;
+    done++; if(done%10===0||done===items.length){ $("runBar").style.width=(done/items.length*100)+"%"; log(`...${done}/${items.length} (สำเร็จ ${ok}, พลาด ${fail})`); }
+  } }
+  await Promise.all(Array.from({length:CONC},w));
+  log(`\n✅ เสร็จ · สำเร็จ ${ok} · พลาด ${fail}`);
+  if(fails.length)log("พลาด:\n"+fails.slice(0,20).join("\n"));
+  document.querySelectorAll(".pane button").forEach(b=>b.disabled=false);
+}
+</script>
+</body>
+</html>

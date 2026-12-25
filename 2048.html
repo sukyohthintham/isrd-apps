@@ -86,14 +86,17 @@
 const N=4;
 let board, score=0, best=0, won=false, busy=false;
 const $=id=>document.getElementById(id);
-var FB=false, db, uid, USERS, myRef, myProf={}, recorded=false;
+var FB=false, db, uid, USERS, myRef, myProf={}, committed=false;
 try{ firebase.initializeApp({apiKey:"AIzaSyApHXH3htRZg2LU1W-4Rk4MK1GPKed3YUw",authDomain:"leave-system-ac0c6.firebaseapp.com",databaseURL:"https://leave-system-ac0c6-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"leave-system-ac0c6"}); db=firebase.database(); FB=true; }catch(e){}
 function weekKey(dt){ var d=dt?new Date(dt):new Date(); var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); var day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1)); var wk=Math.ceil((((t-ys)/86400000)+1)/7); return t.getUTCFullYear()+"-W"+(wk<10?"0":"")+wk; }
 function showWbest(){ var el=document.getElementById("wbest"); if(!el)return; var b=(myProf&&myProf.g2048)||{}; var w=(b.weekly&&b.weekly[weekKey()])||{}; el.textContent="🏆 best สัปดาห์นี้: "+(w.best||0); }
-function recordScore(){ if(!FB||recorded)return; recorded=true; var wk=weekKey(), sc=score;
-  USERS.child(uid).child("g2048").transaction(function(b){ b=b||{}; b.games=(b.games||0)+1; if(sc>(b.bestScore||0))b.bestScore=sc; b.weekly=b.weekly||{}; var w=b.weekly[wk]||{best:0,plays:0}; w.plays=(w.plays||0)+1; if(sc>(w.best||0))w.best=sc; b.weekly[wk]=w; return b; },
+function recordScore(finalize){ if(!FB)return; var wk=weekKey(), sc=score; if(sc<=0)return;
+  var doCount=finalize&&!committed; if(doCount)committed=true;
+  USERS.child(uid).child("g2048").transaction(function(b){ b=b||{}; if(doCount)b.games=(b.games||0)+1; if(sc>(b.bestScore||0))b.bestScore=sc; b.weekly=b.weekly||{}; var w=b.weekly[wk]||{best:0,plays:0}; if(doCount)w.plays=(w.plays||0)+1; if(sc>(w.best||0))w.best=sc; b.weekly[wk]=w; return b; },
     function(err,ok){ if(!err&&ok){ setTimeout(function(){ myRef.once("value").then(function(s){ myProf=s.val()||{}; showWbest(); }); },500); } });
   var pv=(document.getElementById("pname").value||"").trim(); if(pv) myRef.update({name:pv.slice(0,10)}); }
+document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="hidden") recordScore(false); });
+window.addEventListener("pagehide",function(){ recordScore(false); });
 if(FB){ uid=localStorage.getItem("isrdm_uid"); if(!uid){ uid="u"+Math.random().toString(36).slice(2,10); localStorage.setItem("isrdm_uid",uid); }
   USERS=db.ref("isrdarcade/users"); myRef=USERS.child(uid);
   var pn=document.getElementById("pname"); if(pn){ pn.value=localStorage.getItem("isrdm_name")||""; pn.addEventListener("change",function(){ var nm=(this.value||"").trim().slice(0,10); if(nm){ localStorage.setItem("isrdm_name",nm); myRef.update({name:nm,lastSeen:Date.now()}); } }); }
@@ -166,14 +169,15 @@ function doMove(dir){
   }
 }
 function showOver(win){
-  if(!win)recordScore();
+  if(!win)recordScore(true);
   $("over").className="over show"+(win?" win":"");
   $("overText").textContent = win?"🎉 ถึง 2048!":"เกมจบ! คะแนน "+score;
   $("again").textContent = win?"เล่นต่อ":"เล่นอีกครั้ง";
   $("again").onclick = win ? ()=>{ $("over").className="over"; } : newGame;
 }
 function newGame(){
-  recorded=false;
+  if(score>0)recordScore(true);
+  committed=false;
   board=emptyBoard(); score=0; won=false;
   $("over").className="over";
   addTile(); addTile(); render();

@@ -135,12 +135,14 @@
   var GAMES=[
     {id:'match', icon:'🎴', name:'เกมจับคู่ (ดวล)', desc:'ดวล 2 คนออนไลน์ · เก็บแต้มลีก ชนะ3/เสมอ1', url:'isrd-match.html', color:'#ff5a5a'},
     {id:'block', icon:'🧱', name:'Block Blaster', desc:'เล่นเดี่ยว · ต่อบล็อกเคลียร์แถว · ล่า high-score', url:'block-blaster.html', color:'#39a0ff'},
+    {id:'g2048', icon:'🔢', name:'2048', desc:'เล่นเดี่ยว · รวมเลขให้ถึง 2048 · ล่า high-score', url:'2048.html', color:'#edc22e'},
     {id:'pokdeng', icon:'🃏', name:'ป็อกเด้ง', desc:'ไพ่ป็อกเด้งออนไลน์ หลายคน (ไม่นับลีก)', url:'pokdeng.html', color:'#2bb14b'}
   ];
   function myRank(gameId){ var wk=weekKey(); var arr=[];
     for(var id in allUsers){ var u=allUsers[id]||{}; var val=0;
       if(gameId==='match'){ var m=u.match||{}; val=((m.weekly&&m.weekly[wk])||{}).pts||0; }
       else if(gameId==='block'){ var b=u.block||{}; val=((b.weekly&&b.weekly[wk])||{}).best||0; }
+      else if(gameId==='g2048'){ var g=u.g2048||{}; val=((g.weekly&&g.weekly[wk])||{}).best||0; }
       if(val>0) arr.push({id:id,val:val}); }
     arr.sort(function(a,b){return b.val-a.val;});
     for(var i=0;i<arr.length;i++) if(arr[i].id===uid) return {rank:i+1,val:arr[i].val,total:arr.length};
@@ -149,8 +151,8 @@
   function renderGames(){ var host=$('games'); host.innerHTML='';
     GAMES.forEach(function(g){ var a=document.createElement('a'); a.className='gcard'; a.href=g.url;
       var stat='';
-      if(g.id==='match'||g.id==='block'){ var r=myRank(g.id);
-        if(r) stat='<div class="gstat">'+(g.id==='block'?'best สัปดาห์นี้ ':'สัปดาห์นี้ ')+r.val+(g.id==='match'?' แต้ม':'')+' · อันดับ #'+r.rank+'/'+r.total+'</div>';
+      if(g.id==='match'||g.id==='block'||g.id==='g2048'){ var r=myRank(g.id);
+        if(r) stat='<div class="gstat">'+((g.id==='block'||g.id==='g2048')?'best สัปดาห์นี้ ':'สัปดาห์นี้ ')+r.val+(g.id==='match'?' แต้ม':'')+' · อันดับ #'+r.rank+'/'+r.total+'</div>';
         else stat='<div class="gstat" style="color:var(--dim)">ยังไม่มีสกอร์สัปดาห์นี้</div>';
       }
       a.innerHTML='<div class="gi" style="background:'+g.color+'">'+g.icon+'</div>'+
@@ -161,16 +163,16 @@
 
   // ===== leaderboard (per game, weekly/all) =====
   var lbGame='match', lbScope='week';
-  (function(){ var t=$('lbGameTabs'); [['match','🎴 จับคู่'],['block','🧱 Block']].forEach(function(p,i){ var b=document.createElement('button'); b.dataset.g=p[0]; b.textContent=p[1]; if(i===0)b.className='on'; b.addEventListener('click',function(){ lbGame=p[0]; [].forEach.call(t.children,function(x){x.classList.toggle('on',x===b);}); renderBoard(); }); t.appendChild(b); }); })();
+  (function(){ var t=$('lbGameTabs'); [['match','🎴 จับคู่'],['block','🧱 Block'],['g2048','🔢 2048']].forEach(function(p,i){ var b=document.createElement('button'); b.dataset.g=p[0]; b.textContent=p[1]; if(i===0)b.className='on'; b.addEventListener('click',function(){ lbGame=p[0]; [].forEach.call(t.children,function(x){x.classList.toggle('on',x===b);}); renderBoard(); }); t.appendChild(b); }); })();
   $('lbWhenTabs').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b)return; lbScope=b.dataset.sc; [].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);}); renderBoard(); });
   $('btnBoard').addEventListener('click',function(){ $('lbov').classList.add('show'); $('lbbody').innerHTML='<div class="lbempty">กำลังโหลด...</div>'; USERS.once('value').then(function(s){ allUsers=s.val()||{}; renderBoard(); }); });
   $('lbClose').addEventListener('click',function(){ $('lbov').classList.remove('show'); });
   function renderBoard(){ var wk=weekKey(), rows=[];
-    $('lbtitle').textContent=(lbGame==='match'?'เกมจับคู่':'Block Blaster')+' · '+(lbScope==='week'?'สัปดาห์นี้':'ตลอดกาล');
+    $('lbtitle').textContent=(lbGame==='match'?'เกมจับคู่':(lbGame==='block'?'Block Blaster':'2048'))+' · '+(lbScope==='week'?'สัปดาห์นี้':'ตลอดกาล');
     for(var id in (allUsers||{})){ var u=allUsers[id]||{};
       if(lbGame==='match'){ var m=u.match||{}; var st=lbScope==='week'?((m.weekly&&m.weekly[wk])||{}):m; var pts=st.pts||0; if(!pts)continue;
         rows.push({id:id,name:u.name||'ผู้เล่น',av:u.avatar||'',a:pts,b:(st.wins||0)+'-'+(st.losses||0)}); }
-      else { var bl=u.block||{}; var sc=lbScope==='week'?(((bl.weekly&&bl.weekly[wk])||{}).best||0):(bl.bestScore||0); var pl=lbScope==='week'?(((bl.weekly&&bl.weekly[wk])||{}).plays||0):(bl.games||0); if(!sc)continue;
+      else { var bl=u[lbGame]||{}; var sc=lbScope==='week'?(((bl.weekly&&bl.weekly[wk])||{}).best||0):(bl.bestScore||0); var pl=lbScope==='week'?(((bl.weekly&&bl.weekly[wk])||{}).plays||0):(bl.games||0); if(!sc)continue;
         rows.push({id:id,name:u.name||'ผู้เล่น',av:u.avatar||'',a:sc,b:pl+' ครั้ง'}); }
     }
     rows.sort(function(x,y){return y.a-x.a;});

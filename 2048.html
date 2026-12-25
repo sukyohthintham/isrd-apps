@@ -42,7 +42,13 @@
   .dpad button{font-size:22px;background:var(--board);color:#fff;border-radius:12px;padding:0;display:flex;align-items:center;justify-content:center;}
   .dpad button:active{transform:scale(.92);background:#a89a8c;}
   .dpad .sp{visibility:hidden;}
+  .fbbar{display:flex;align-items:center;gap:8px;margin:0 0 10px;flex-wrap:wrap;font-size:12.5px;}
+  .fbbar input{flex:1;min-width:120px;border:1px solid #d9cfc3;border-radius:8px;padding:7px 10px;font-family:inherit;font-size:13px;background:#fff;color:#776e65;}
+  .fbbar .wb{color:#8a8178;font-weight:700;white-space:nowrap;}
+  .fbbar .alink{color:#8f7a66;font-weight:700;text-decoration:none;white-space:nowrap;}
 </style>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -56,6 +62,11 @@
   <div class="bar">
     <span>รวมเลขให้ถึง <b>2048</b></span>
     <button id="newGame">เริ่มใหม่</button>
+  </div>
+  <div class="fbbar">
+    <input id="pname" maxlength="10" placeholder="ชื่อเล่น (ขึ้นลีดเดอร์บอร์ด)">
+    <span id="wbest" class="wb">🏆 best สัปดาห์นี้: 0</span>
+    <a href="arcade.html" class="alink">🎮 Arcade</a>
   </div>
   <div class="board" id="board">
     <div class="grid" id="gridBg"></div>
@@ -75,6 +86,19 @@
 const N=4;
 let board, score=0, best=0, won=false, busy=false;
 const $=id=>document.getElementById(id);
+var FB=false, db, uid, USERS, myRef, myProf={}, recorded=false;
+try{ firebase.initializeApp({apiKey:"AIzaSyApHXH3htRZg2LU1W-4Rk4MK1GPKed3YUw",authDomain:"leave-system-ac0c6.firebaseapp.com",databaseURL:"https://leave-system-ac0c6-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"leave-system-ac0c6"}); db=firebase.database(); FB=true; }catch(e){}
+function weekKey(dt){ var d=dt?new Date(dt):new Date(); var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); var day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1)); var wk=Math.ceil((((t-ys)/86400000)+1)/7); return t.getUTCFullYear()+"-W"+(wk<10?"0":"")+wk; }
+function showWbest(){ var el=document.getElementById("wbest"); if(!el)return; var b=(myProf&&myProf.g2048)||{}; var w=(b.weekly&&b.weekly[weekKey()])||{}; el.textContent="🏆 best สัปดาห์นี้: "+(w.best||0); }
+function recordScore(){ if(!FB||recorded)return; recorded=true; var wk=weekKey(), sc=score;
+  USERS.child(uid).child("g2048").transaction(function(b){ b=b||{}; b.games=(b.games||0)+1; if(sc>(b.bestScore||0))b.bestScore=sc; b.weekly=b.weekly||{}; var w=b.weekly[wk]||{best:0,plays:0}; w.plays=(w.plays||0)+1; if(sc>(w.best||0))w.best=sc; b.weekly[wk]=w; return b; },
+    function(err,ok){ if(!err&&ok){ setTimeout(function(){ myRef.once("value").then(function(s){ myProf=s.val()||{}; showWbest(); }); },500); } });
+  var pv=(document.getElementById("pname").value||"").trim(); if(pv) myRef.update({name:pv.slice(0,10)}); }
+if(FB){ uid=localStorage.getItem("isrdm_uid"); if(!uid){ uid="u"+Math.random().toString(36).slice(2,10); localStorage.setItem("isrdm_uid",uid); }
+  USERS=db.ref("isrdarcade/users"); myRef=USERS.child(uid);
+  var pn=document.getElementById("pname"); if(pn){ pn.value=localStorage.getItem("isrdm_name")||""; pn.addEventListener("change",function(){ var nm=(this.value||"").trim().slice(0,10); if(nm){ localStorage.setItem("isrdm_name",nm); myRef.update({name:nm,lastSeen:Date.now()}); } }); }
+  myRef.once("value").then(function(s){ myProf=s.val()||{}; showWbest(); }); }
+
 
 function emptyBoard(){ return Array.from({length:N},()=>Array(N).fill(0)); }
 function clone(m){ return m.map(r=>r.slice()); }
@@ -142,12 +166,14 @@ function doMove(dir){
   }
 }
 function showOver(win){
+  if(!win)recordScore();
   $("over").className="over show"+(win?" win":"");
   $("overText").textContent = win?"🎉 ถึง 2048!":"เกมจบ! คะแนน "+score;
   $("again").textContent = win?"เล่นต่อ":"เล่นอีกครั้ง";
   $("again").onclick = win ? ()=>{ $("over").className="over"; } : newGame;
 }
 function newGame(){
+  recorded=false;
   board=emptyBoard(); score=0; won=false;
   $("over").className="over";
   addTile(); addTile(); render();

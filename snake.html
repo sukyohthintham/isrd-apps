@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🐍 Snake · ISRD Arcade</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:#1a2b1f; color:#eafbe7;
+    display:flex; justify-content:center; min-height:100vh; padding:14px;}
+  .wrap{width:100%; max-width:400px;}
+  .top{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;}
+  h1{font-size:22px; margin:0; letter-spacing:.5px;}
+  .scores{display:flex; gap:8px;}
+  .sbox{background:#0f1d14; border-radius:10px; padding:6px 12px; text-align:center; min-width:62px;}
+  .sbox .lab{font-size:9px; color:#8fcf9a; letter-spacing:1px;}
+  .sbox .val{font-size:19px; font-weight:800; line-height:1.1;}
+  .boardwrap{position:relative; width:100%; aspect-ratio:1/1; background:#0f1d14; border-radius:14px; overflow:hidden;
+    border:3px solid #27432e;}
+  canvas{display:block; width:100%; height:100%; image-rendering:pixelated;}
+  .ov{position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(10,20,14,.86); text-align:center; gap:12px; padding:16px;}
+  .ov.show{display:flex;}
+  .ov h2{margin:0; font-size:26px;}
+  .ov .big{font-size:40px;}
+  .ov p{margin:0; color:#a9e0b2; font-size:14px;}
+  .btn{background:#3fcf5a; color:#06220d; border:none; border-radius:10px; padding:11px 22px;
+    font-size:15px; font-weight:800; cursor:pointer; font-family:inherit;}
+  .btn:active{transform:scale(.97);}
+  .hint{font-size:11.5px; color:#8fcf9a; text-align:center; margin:10px 0; line-height:1.7;}
+  .dpad{display:grid; grid-template-columns:repeat(3,58px); grid-template-rows:repeat(3,52px);
+    justify-content:center; gap:7px; margin:4px auto 0;}
+  .dpad button{background:#27432e; color:#eafbe7; border:none; border-radius:11px; font-size:22px;
+    cursor:pointer; font-family:inherit;}
+  .dpad button:active{background:#3fcf5a; color:#06220d;}
+  .dpad .sp{visibility:hidden;}
+  .fbbar{display:flex; align-items:center; gap:8px; margin:12px 0 0; flex-wrap:wrap; font-size:12.5px;}
+  .fbbar input{flex:1; min-width:120px; border:1px solid #2f5138; border-radius:8px; padding:8px 10px;
+    font-family:inherit; font-size:13px; background:#0f1d14; color:#eafbe7;}
+  .fbbar .wb{color:#8fcf9a; font-weight:700; white-space:nowrap;}
+  .fbbar .alink{color:#3fcf5a; font-weight:800; text-decoration:none; white-space:nowrap;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>🐍 Snake</h1>
+    <div class="scores">
+      <div class="sbox"><div class="lab">คะแนน</div><div class="val" id="score">0</div></div>
+      <div class="sbox"><div class="lab">สูงสุด</div><div class="val" id="best">0</div></div>
+    </div>
+  </div>
+
+  <div class="boardwrap">
+    <canvas id="cv" width="330" height="330"></canvas>
+    <div class="ov" id="ov">
+      <div class="big" id="ovIcon">🐍</div>
+      <h2 id="ovTitle">พร้อมเล่น?</h2>
+      <p id="ovMsg">กดลูกศร / ปัดนิ้ว เพื่อเริ่ม</p>
+      <button class="btn" id="ovBtn">เริ่มเกม</button>
+    </div>
+  </div>
+
+  <div class="hint">💻 ลูกศร / WASD &nbsp;·&nbsp; 📱 ปัดนิ้ว หรือกดปุ่มด้านล่าง<br>กินอาหาร 🍎 ตัวยาวขึ้น · ห้ามชนขอบหรือชนตัวเอง</div>
+
+  <div class="dpad">
+    <div class="sp"></div><button data-d="up">▲</button><div class="sp"></div>
+    <button data-d="left">◀</button><div class="sp"></div><button data-d="right">▶</button>
+    <div class="sp"></div><button data-d="down">▼</button><div class="sp"></div>
+  </div>
+
+  <div class="fbbar">
+    <input id="pname" maxlength="10" placeholder="ชื่อเล่น (ขึ้นลีดเดอร์บอร์ด)">
+    <span id="wbest" class="wb">🏆 best สัปดาห์นี้: 0</span>
+    <a href="arcade.html" class="alink">🎮 Arcade</a>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+/* ===== Firebase (shared ISRD Arcade profile) ===== */
+var FB=false, db, uid, USERS, myRef, myProf={}, committed=false;
+try{ firebase.initializeApp({apiKey:"AIzaSyApHXH3htRZg2LU1W-4Rk4MK1GPKed3YUw",authDomain:"leave-system-ac0c6.firebaseapp.com",databaseURL:"https://leave-system-ac0c6-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"leave-system-ac0c6"}); db=firebase.database(); FB=true; }catch(e){}
+function weekKey(dt){ var d=dt?new Date(dt):new Date(); var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); var day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1)); var wk=Math.ceil((((t-ys)/86400000)+1)/7); return t.getUTCFullYear()+"-W"+(wk<10?"0":"")+wk; }
+function showWbest(){ var el=$("wbest"); if(!el)return; var b=(myProf&&myProf.snake)||{}; var w=(b.weekly&&b.weekly[weekKey()])||{}; el.textContent="🏆 best สัปดาห์นี้: "+(w.best||0); }
+function recordScore(finalize){ if(!FB)return; var wk=weekKey(), sc=score; if(sc<=0)return;
+  var doCount=finalize&&!committed; if(doCount)committed=true;
+  USERS.child(uid).child("snake").transaction(function(b){ b=b||{}; if(doCount)b.games=(b.games||0)+1; if(sc>(b.bestScore||0))b.bestScore=sc; b.weekly=b.weekly||{}; var w=b.weekly[wk]||{best:0,plays:0}; if(doCount)w.plays=(w.plays||0)+1; if(sc>(w.best||0))w.best=sc; b.weekly[wk]=w; return b; },
+    function(err,ok){ if(!err&&ok){ setTimeout(function(){ myRef.once("value").then(function(s){ myProf=s.val()||{}; showWbest(); }); },500); } });
+  var pv=($("pname").value||"").trim(); if(pv) myRef.update({name:pv.slice(0,10)}); }
+document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="hidden"){ pauseLoop(); recordScore(false); } else if(!dead && started){ startLoop(); } });
+window.addEventListener("pagehide",function(){ recordScore(false); });
+if(FB){ uid=localStorage.getItem("isrdm_uid"); if(!uid){ uid="u"+Math.random().toString(36).slice(2,10); localStorage.setItem("isrdm_uid",uid); }
+  USERS=db.ref("isrdarcade/users"); myRef=USERS.child(uid);
+  var pn=$("pname"); if(pn){ pn.value=localStorage.getItem("isrdm_name")||""; pn.addEventListener("change",function(){ var nm=(this.value||"").trim().slice(0,10); if(nm){ localStorage.setItem("isrdm_name",nm); myRef.update({name:nm,lastSeen:Date.now()}); } }); }
+  myRef.once("value").then(function(s){ myProf=s.val()||{}; showWbest(); }); }
+
+/* ===== Snake game ===== */
+const GRID=15, CELL=22, EAT=10;
+const cv=$("cv"), ctx=cv.getContext("2d");
+cv.width=GRID*CELL; cv.height=GRID*CELL;
+let snake, dir, nextDir, food, score=0, best=0, loop=null, dead=true, started=false, speed=140;
+
+function placeFood(){
+  var free=[];
+  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ if(!snake.some(s=>s.x===x&&s.y===y)) free.push({x,y}); }
+  food = free.length ? free[Math.floor(Math.random()*free.length)] : null;
+}
+function draw(){
+  ctx.fillStyle="#0f1d14"; ctx.fillRect(0,0,cv.width,cv.height);
+  // subtle grid
+  ctx.fillStyle="#13271a";
+  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ if((x+y)%2) ctx.fillRect(x*CELL,y*CELL,CELL,CELL); }
+  if(food){ ctx.font=(CELL-2)+"px serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("🍎",food.x*CELL+CELL/2,food.y*CELL+CELL/2+1); }
+  snake.forEach((s,i)=>{ ctx.fillStyle = i===0 ? "#8dff9e" : "#3fcf5a";
+    var pad = i===0 ? 1 : 2; ctx.fillRect(s.x*CELL+pad, s.y*CELL+pad, CELL-pad*2, CELL-pad*2); });
+}
+function step(){
+  if(nextDir && !(nextDir.x===-dir.x && nextDir.y===-dir.y)) dir=nextDir;
+  var head={x:snake[0].x+dir.x, y:snake[0].y+dir.y};
+  if(head.x<0||head.x>=GRID||head.y<0||head.y>=GRID || snake.some(s=>s.x===head.x&&s.y===head.y)){ gameOver(); return; }
+  snake.unshift(head);
+  if(food && head.x===food.x && head.y===food.y){
+    score+=EAT; $("score").textContent=score;
+    if(score>best){ best=score; $("best").textContent=best; }
+    placeFood();
+    if(speed>72 && score%50===0){ speed-=8; startLoop(); }
+  } else {
+    snake.pop();
+  }
+  draw();
+}
+function startLoop(){ clearInterval(loop); loop=setInterval(step, speed); }
+function pauseLoop(){ clearInterval(loop); loop=null; }
+
+function setDir(d){
+  const M={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+  if(!M[d]) return;
+  if(dead) return;
+  nextDir=M[d];
+  if(!started){ started=true; $("ov").className="ov"; startLoop(); }
+}
+function gameOver(){
+  pauseLoop(); dead=true;
+  recordScore(true);
+  $("ovIcon").textContent="💥"; $("ovTitle").textContent="จบเกม!";
+  $("ovMsg").textContent="ได้ "+score+" คะแนน"; $("ovBtn").textContent="เล่นอีกครั้ง";
+  $("ov").className="ov show";
+}
+function newGame(){
+  if(score>0) recordScore(true);
+  committed=false;
+  var mid=Math.floor(GRID/2);
+  snake=[{x:mid,y:mid},{x:mid-1,y:mid},{x:mid-2,y:mid}];
+  dir={x:1,y:0}; nextDir=null; score=0; speed=140; dead=false; started=false;
+  $("score").textContent=0;
+  placeFood(); draw();
+  $("ovIcon").textContent="🐍"; $("ovTitle").textContent="พร้อมเล่น?";
+  $("ovMsg").textContent="กดลูกศร / ปัดนิ้ว เพื่อเริ่ม"; $("ovBtn").textContent="เริ่มเกม";
+  $("ov").className="ov show";
+}
+
+/* controls */
+const KEY={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right"};
+window.addEventListener("keydown",e=>{ const k=KEY[e.key]; if(k){ e.preventDefault(); setDir(k); } });
+document.querySelectorAll(".dpad button").forEach(b=>b.addEventListener("click",()=>setDir(b.dataset.d)));
+$("ovBtn").addEventListener("click",()=>{ if(dead) newGame(); $("ov").className="ov"; setDir("right"); });
+
+// touch swipe
+let sx,sy;
+cv.addEventListener("touchstart",e=>{ const t=e.touches[0]; sx=t.clientX; sy=t.clientY; },{passive:true});
+cv.addEventListener("touchend",e=>{ if(sx==null)return; const t=e.changedTouches[0]; const dx=t.clientX-sx, dy=t.clientY-sy;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<20){ sx=null; return; }
+  if(Math.abs(dx)>Math.abs(dy)) setDir(dx>0?"right":"left"); else setDir(dy>0?"down":"up"); sx=null; },{passive:true});
+
+newGame();
+try{window.focus();}catch(e){}
+</script>
+</body>
+</html>

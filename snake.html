@@ -91,7 +91,9 @@ function recordScore(finalize){ if(!FB)return; var wk=weekKey(), sc=score; if(sc
   USERS.child(uid).child("snake").transaction(function(b){ b=b||{}; if(doCount)b.games=(b.games||0)+1; if(sc>(b.bestScore||0))b.bestScore=sc; b.weekly=b.weekly||{}; var w=b.weekly[wk]||{best:0,plays:0}; if(doCount)w.plays=(w.plays||0)+1; if(sc>(w.best||0))w.best=sc; b.weekly[wk]=w; return b; },
     function(err,ok){ if(!err&&ok){ setTimeout(function(){ myRef.once("value").then(function(s){ myProf=s.val()||{}; showWbest(); }); },500); } });
   var pv=($("pname").value||"").trim(); if(pv) myRef.update({name:pv.slice(0,10)}); }
-document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="hidden"){ pauseLoop(); recordScore(false); } else if(!dead && started){ startLoop(); } });
+document.addEventListener("visibilitychange",function(){ if(document.visibilityState!=="hidden") return; recordScore(false);
+  if(!dead && started && !paused){ pauseLoop(); paused=true;
+    $("ovIcon").textContent="⏸️"; $("ovTitle").textContent="พักเกม"; $("ovMsg").textContent="แตะจอ / กดปุ่มทิศ เพื่อเล่นต่อ"; $("ovBtn").textContent="เล่นต่อ"; $("ov").className="ov show"; } });
 window.addEventListener("pagehide",function(){ recordScore(false); });
 if(FB){ uid=localStorage.getItem("isrdm_uid"); if(!uid){ uid="u"+Math.random().toString(36).slice(2,10); localStorage.setItem("isrdm_uid",uid); }
   USERS=db.ref("isrdarcade/users"); myRef=USERS.child(uid);
@@ -102,7 +104,7 @@ if(FB){ uid=localStorage.getItem("isrdm_uid"); if(!uid){ uid="u"+Math.random().t
 const GRID=15, CELL=22, EAT=10;
 const cv=$("cv"), ctx=cv.getContext("2d");
 cv.width=GRID*CELL; cv.height=GRID*CELL;
-let snake, dir, nextDir, food, score=0, best=0, loop=null, dead=true, started=false, speed=140;
+let snake, dir, nextDir, food, score=0, best=0, loop=null, dead=true, started=false, paused=false, speed=140;
 
 function placeFood(){
   var free=[];
@@ -140,6 +142,7 @@ function setDir(d){
   const M={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
   if(!M[d]) return;
   if(dead) return;
+  if(paused){ paused=false; nextDir=M[d]; $("ov").className="ov"; startLoop(); return; }
   nextDir=M[d];
   if(!started){ started=true; $("ov").className="ov"; startLoop(); }
 }
@@ -155,7 +158,7 @@ function newGame(){
   committed=false;
   var mid=Math.floor(GRID/2);
   snake=[{x:mid,y:mid},{x:mid-1,y:mid},{x:mid-2,y:mid}];
-  dir={x:1,y:0}; nextDir=null; score=0; speed=140; dead=false; started=false;
+  dir={x:1,y:0}; nextDir=null; score=0; speed=140; dead=false; started=false; paused=false;
   $("score").textContent=0;
   placeFood(); draw();
   $("ovIcon").textContent="🐍"; $("ovTitle").textContent="พร้อมเล่น?";
@@ -167,7 +170,10 @@ function newGame(){
 const KEY={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right"};
 window.addEventListener("keydown",e=>{ const k=KEY[e.key]; if(k){ e.preventDefault(); setDir(k); } });
 document.querySelectorAll(".dpad button").forEach(b=>b.addEventListener("click",()=>setDir(b.dataset.d)));
-$("ovBtn").addEventListener("click",()=>{ if(dead) newGame(); $("ov").className="ov"; setDir("right"); });
+$("ovBtn").addEventListener("click",()=>{
+  if(dead){ newGame(); $("ov").className="ov"; setDir("right"); return; }
+  if(paused){ paused=false; $("ov").className="ov"; startLoop(); return; }
+  $("ov").className="ov"; setDir("right"); });
 
 // touch swipe
 let sx,sy;

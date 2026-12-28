@@ -119,6 +119,10 @@
   .import-zone .icon { font-size: 28px; margin-bottom: 6px; }
   .import-zone p { font-size: 13px; color: var(--muted); line-height: 1.5; }
   .import-zone strong { color: var(--text); }
+  /* v26: กล่องรูปสินค้าจาก Zort (ขนาดใกล้เคียงกรอบอัปโหลด) */
+  .sku-img-box { margin: 14px auto 0; width: 170px; max-width: 90%; aspect-ratio: 3 / 4; border: 2px solid var(--border); border-radius: 12px; display: none; align-items: center; justify-content: center; background: #fff; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .sku-img-box.show { display: flex; }
+  .sku-img-box img { width: 100%; height: 100%; object-fit: cover; }
   #fileInput { display: none; }
 
   /* ─── MANUAL ADD ─── */
@@ -220,7 +224,7 @@
   .label-baht { font-size: 7px; color: #555; }
   .label-barcode { flex: 1; display: flex; align-items: center; justify-content: center; }
   .label-barcode svg { max-width: 100%; max-height: 100%; }
-  .label-sku { font-size: 7px; color: #333; text-align: center; margin-top: 1px; font-family: 'IBM Plex Mono', monospace; }
+  .label-sku { font-size: 13px; font-weight: 700; color: #111; text-align: center; margin-top: 2px; font-family: 'IBM Plex Mono', monospace; }
   .copy-badge {
     position: absolute; top: 3px; right: 3px;
     background: rgba(245,200,66,.15);
@@ -308,13 +312,22 @@
 
   /* Print container (hidden on screen, shown on print) */
   .print-container { display: none; }
+
+  /* v29: A5 settings modal inputs */
+  .a5in {
+    display:block; width:100%; margin-top:4px;
+    background: var(--surface2); border:1px solid var(--border);
+    color: var(--text); padding:7px 9px; border-radius:6px;
+    font-family:inherit; font-size:13px;
+  }
+  .a5in:focus { outline:none; border-color: var(--accent); }
 </style>
 </head>
 <body>
 
 <header>
   <div class="logo">🏷️ Barcode<span>Printer</span></div>
-  <div style="font-size:12px;color:var(--muted);">Code128 · 50×25mm · Thermal</div>
+  <div style="font-size:12px;color:var(--muted);">Code128 · 50×25mm · <b style="color:#42f5a4">v31 ✅ สแกนติด (SKU ยาวพอดีป้าย)</b></div>
   <div id="fbStatus" style="display:flex;align-items:center;gap:6px;font-size:12px;padding:5px 12px;border-radius:20px;background:var(--surface2);border:1px solid var(--border);">
     <span id="fbDot" style="width:8px;height:8px;border-radius:50%;background:#888;flex-shrink:0;"></span>
     <span id="fbText" style="color:var(--muted);">กำลังเชื่อมต่อ...</span>
@@ -322,7 +335,9 @@
   <div class="header-actions">
     <button class="btn btn-ghost" onclick="clearAll()">🗑 ล้างทั้งหมด</button>
     <button class="btn btn-ghost" onclick="clearSession()" title="ล้างเฉพาะหน้าจอนี้ ไม่กระทบเครื่องอื่น" style="font-size:12px;">📋 ล้างหน้าจอนี้</button>
-    <button class="btn btn-print" onclick="printLabels()">🖨 พิมพ์ทั้งหมด</button>
+    <button class="btn btn-ghost" onclick="openA5Settings()" title="ตั้งค่า/จูนตำแหน่งแผ่นสติกเกอร์ A5" style="font-size:12px;">⚙️ ตั้งค่าแผ่น</button>
+    <button class="btn btn-ghost" onclick="printLabels()" title="พิมพ์ทีละดวง เครื่องเทอร์มอล 50×25mm">🖨 เทอร์มอล</button>
+    <button class="btn btn-print" onclick="printSheetA5()" title="พิมพ์ลงแผ่นสติกเกอร์ A5 24 ดวง (Canon GX7000)">📄 พิมพ์แผ่น A5</button>
   </div>
 </header>
 
@@ -346,9 +361,12 @@
       คอลัมน์ที่รองรับ: <strong style="color:var(--text)">sku, name, price, qty</strong>
     </div>
 
+    <!-- v26: รูปสินค้าจาก Zort (โชว์เมื่อดึง SKU เจอ) -->
+    <div class="sku-img-box" id="skuImgBox"><img id="skuImg" alt="รูปสินค้า"></div>
+
     <!-- Manual Add -->
     <div class="manual-form">
-      <input type="text" id="mSku" placeholder="รหัส SKU" class="full">
+      <input type="text" id="mSku" placeholder="รหัส SKU (Enter = ดึงชื่อ+ราคาจาก Zort)" class="full" onblur="lookupSku()" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupSku();}">
       <input type="text" id="mName" placeholder="ชื่อสินค้า" class="full">
       <input type="number" id="mPrice" placeholder="ราคา (฿)">
       <input type="number" id="mQty" placeholder="จำนวน" value="1" min="1">
@@ -376,6 +394,37 @@
       </div>
     </div>
   </main>
+</div>
+
+<!-- ─── A5 SHEET SETTINGS MODAL (v29) ─── -->
+<div id="a5Modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9000;align-items:center;justify-content:center;">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:22px;width:440px;max-width:92vw;max-height:90vh;overflow:auto;">
+    <div style="font-size:16px;font-weight:700;color:var(--accent);margin-bottom:4px;">📄 ตั้งค่าแผ่นสติกเกอร์ A5</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.5;">จูนให้ตรงดวงกาวจริง แล้วกด <strong style="color:var(--text)">พิมพ์กรอบเทสต์</strong> ทาบกับแผ่นเปล่าดู ถ้าเลื่อนค่อยปรับ (หน่วย = มิลลิเมตร)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;">
+      <label style="font-size:12px;color:var(--accent);">กว้างกระดาษ (mm)<input type="number" step="0.5" id="a5_paperW" class="a5in"></label>
+      <label style="font-size:12px;color:var(--accent);">สูงกระดาษ (mm)<input type="number" step="0.5" id="a5_paperH" class="a5in"></label>
+      <label style="font-size:12px;color:var(--muted);">คอลัมน์<input type="number" id="a5_cols" class="a5in"></label>
+      <label style="font-size:12px;color:var(--muted);">แถว<input type="number" id="a5_rows" class="a5in"></label>
+      <label style="font-size:12px;color:var(--muted);">ขอบบน (mm)<input type="number" step="0.5" id="a5_mTop" class="a5in"></label>
+      <label style="font-size:12px;color:var(--muted);">ขอบซ้าย (mm)<input type="number" step="0.5" id="a5_mLeft" class="a5in"></label>
+      <label style="font-size:12px;color:var(--muted);">กว้างดวง (mm)<input type="number" step="0.5" id="a5_cellW" class="a5in"></label>
+      <label style="font-size:12px;color:var(--muted);">สูงดวง (mm)<input type="number" step="0.5" id="a5_cellH" class="a5in"></label>
+      <label style="font-size:12px;color:var(--muted);">ห่างแนวนอน (mm)<input type="number" step="0.5" id="a5_gapX" class="a5in"></label>
+      <label style="font-size:12px;color:var(--muted);">ห่างแนวตั้ง (mm)<input type="number" step="0.5" id="a5_gapY" class="a5in"></label>
+      <label style="font-size:12px;color:var(--muted);">เริ่มที่ดวงที่<input type="number" id="a5_startCell" class="a5in"></label>
+      <label style="font-size:12px;color:var(--muted);">สูงบาร์โค้ด (mm)<input type="number" step="0.5" id="a5_bcHeight" class="a5in"></label>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-top:12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;line-height:1.5;">
+      💡 <strong style="color:var(--text)">"เริ่มที่ดวงที่"</strong> = ใช้แผ่นที่แกะไปแล้วบางดวงต่อได้ (เช่น เริ่มดวงที่ 5)<br>
+      🖨 ตอนพิมพ์: เลือก <strong style="color:var(--text)">A5</strong>, Margin = <strong style="color:var(--text)">None/ไม่มี</strong>, Scale = <strong style="color:var(--text)">100%</strong> (ห้าม Fit to page)
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px;">
+      <button class="btn btn-ghost" onclick="printTestGridA5()" style="flex:1;justify-content:center;">🖨 พิมพ์กรอบเทสต์</button>
+      <button class="btn btn-primary" onclick="applyA5Settings()" style="flex:1;justify-content:center;">💾 บันทึก</button>
+      <button class="btn btn-ghost" onclick="closeA5Settings()">✕ ปิด</button>
+    </div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -511,7 +560,45 @@ function addManual() {
   document.getElementById('mPrice').value = '';
   document.getElementById('mQty').value = '1';
   document.getElementById('mLot').value = '';
+  if (typeof hideSkuImg === 'function') hideSkuImg();   // v26: ซ่อนรูปหลังเพิ่มสินค้า
   toast('เพิ่มสินค้าแล้ว — กำลัง Sync... ✅');
+}
+
+// ─── ZORT PRODUCT LOOKUP (Supabase) — v25 · เพิ่มเฉพาะส่วนดึงชื่อ+ราคา ไม่แตะโค้ดบาร์โค้ด/การพิมพ์ ───
+const SUPA_URL  = 'https://hndazricnxbqpchasqul.supabase.co';
+const SUPA_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhuZGF6cmljbnhicXBjaGFzcXVsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg3Mzg2MzksImV4cCI6MjA5NDMxNDYzOX0.KnpPTZm5eVsLqEytFiP30mbRGJo0BLV3CWFYviwogd8';
+let _looking = false;
+function showSkuImg(u){ var b=document.getElementById('skuImgBox'), i=document.getElementById('skuImg'); if(!b||!i)return; i.onerror=function(){ b.classList.remove('show'); }; i.src=u; b.classList.add('show'); }
+function hideSkuImg(){ var b=document.getElementById('skuImgBox'), i=document.getElementById('skuImg'); if(b)b.classList.remove('show'); if(i)i.removeAttribute('src'); }
+// v28: ตัด (F) ที่ต่อท้ายชื่อซ้ำๆ จาก Zort ออก (เช่น "...(F)(F)(F)(F)" → "...") — ไม่แตะ DB แค่ตอนแสดง
+function cleanName(n){ return (n || '').replace(/(\s*\(F\))+\s*$/i, '').trim(); }
+async function lookupSku() {
+  const el = document.getElementById('mSku');
+  if (!el) return;
+  const sku = (el.value || '').trim();
+  if (!sku || _looking) return;
+  _looking = true;
+  try {
+    hideSkuImg();
+    const url = SUPA_URL + '/rest/v1/product_lookup?sku=eq.' + encodeURIComponent(sku) + '&select=name,sell_price,image_url&limit=1';
+    const res = await fetch(url, { headers: { apikey: SUPA_ANON, Authorization: 'Bearer ' + SUPA_ANON } });
+    if (!res.ok) { toast('เชื่อมต่อ Zort ไม่ได้ (' + res.status + ') — กรอกเอง', 'err'); return; }
+    const rows = await res.json();
+    if (!rows || !rows.length) { toast('ไม่พบ ' + sku + ' ใน Zort — กรอกเอง', 'err'); return; }
+    const p = rows[0];
+    const nameEl  = document.getElementById('mName');
+    const priceEl = document.getElementById('mPrice');
+    // v27: เจอสินค้าแล้ว → ทับชื่อ+ราคาด้วยค่าจาก Zort เสมอ (กันค่าค้างจาก SKU ก่อนหน้า)
+    const cName = cleanName(p.name);            // v28: ตัด (F) ซ้ำท้ายชื่อ
+    if (nameEl  && cName)                nameEl.value  = cName;
+    if (priceEl && p.sell_price != null) priceEl.value = p.sell_price;
+    if (p.image_url) showSkuImg(p.image_url);   // v26: โชว์รูปสินค้า
+    toast('✅ ' + (cName || sku) + ' · ฿' + (p.sell_price != null ? p.sell_price : '-'));
+  } catch (e) {
+    toast('เชื่อมต่อ Zort ไม่ได้ — กรอกเอง', 'err');
+  } finally {
+    _looking = false;
+  }
 }
 
 // ─── RENDER ───
@@ -565,7 +652,7 @@ function renderGrid() {
       <div class="label-barcode">
         <svg id="bc-${i}"></svg>
       </div>
-      <div class="label-sku" style="font-size:6px;text-align:center;font-family:monospace;color:#555;">${p.lot ? 'Lot: '+p.lot : ''}</div>
+      <div class="label-lot" data-lot="${p.lot || ''}" style="font-size:6px;text-align:center;font-family:monospace;color:#555;">${p.lot ? 'Lot: '+p.lot : ''}</div>
     </div>
   `).join('');
 
@@ -669,161 +756,121 @@ function printLabels() {
   const labelPages = selected.map(card => {
     const name  = card.querySelector('.label-name').textContent.trim();
     const price = card.querySelector('.label-price').textContent.trim();
-    const skuRaw = card.querySelector('.label-sku').textContent.trim();
-    // Split sku and lot (stored as 'SKU | Lot: XXX')
-    const [sku, lotPart] = skuRaw.split(' | Lot: ');
-    const lot = lotPart || '';
+    const sku = card.querySelector('.label-sku').textContent.trim();
+    const lotEl = card.querySelector('.label-lot');
+    const lot = lotEl ? (lotEl.dataset.lot || '') : '';
     return { name, price, sku: sku.trim(), lot: lot.trim() };
   });
 
-  const win = window.open('', '_blank', 'width=400,height=300');
+  const win = window.open('', '_blank', 'width=520,height=340');
   /*
-   * EasyPrint driver paper = "Barcode 25×50" = 25mm wide × 50mm tall (portrait).
-   * The physical label sticker = 50mm wide × 25mm tall.
-   * So the printer rotates output 90°. We must counter-rotate content -90°.
+   * ✅ พิมพ์แนวนอนตรงๆ 50×25mm — ตรงกับที่ Zort พิมพ์ออกมา (อ่านซ้าย→ขวา คมชัด)
+   *    เลิกหมุน -90° ทั้งหมด (การหมุนคือสาเหตุที่ออกมา "กลับหัว/ตะแคง")
    *
-   * Strategy:
-   *   @page size = 25mm × 50mm  (matches driver paper exactly)
-   *   .page wrapper = 25mm × 50mm
-   *   .label inner = 50mm × 25mm, rotated -90deg, translated to fit inside .page
-   *   Result: content appears landscape on the portrait page → prints correctly.
+   * ✅ บาร์โค๊ด = canvas bitmap ที่ 1 pixel = 1 dot ของหัวพิมพ์ (203dpi)
+   *    - แต่ละแท่งกว้างเป็น "จำนวนเต็ม" ของ dot (2–4 dot) → ไม่มีเศษ → เส้นคม ไม่หยัก
+   *    - ไม่มีการ scale (image-rendering:pixelated) และไม่มีการหมุน → ไม่แตก
+   *    - มี quiet zone (ขอบขาว) ในตัว bitmap → สแกนติดง่าย
+   *    นี่คือหลักการเดียวกับที่ Zort/โปรแกรมทำ label ใช้
    */
   win.document.write(`<!DOCTYPE html><html><head>
 <meta charset="UTF-8">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"><\/script>
 <style>
-  @page {
-    size: 25mm 50mm;   /* portrait = driver's "Barcode 25×50" */
-    margin: 0;
-  }
+  @page { size: 50mm 25mm; margin: 0; }          /* แนวนอนตรงๆ เท่าสติกเกอร์จริง */
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 25mm; background: #fff; }
+  html, body { width: 50mm; background: #fff; }
 
-  .page {
-    width: 25mm;
-    height: 50mm;
-    overflow: hidden;
-    page-break-after: always;
-    break-after: page;
-    position: relative;
-  }
-  .page:last-child { page-break-after: avoid; break-after: avoid; }
-
-  /* 50×25mm content rotated -90° inside 25×50mm page */
   .label {
-    width: 50mm;
-    height: 25mm;
-    position: absolute;
-    top: 50mm;
-    left: 0;
-    transform-origin: top left;
-    transform: rotate(-90deg);
-    padding: 1.2mm 1.5mm 1mm;
-    display: flex;
-    flex-direction: column;
-    background: #fff;
-    font-family: Arial, sans-serif;
+    width: 50mm; height: 25mm; overflow: hidden;
+    padding: 1.3mm 1.8mm 1mm;
+    display: flex; flex-direction: column;
+    background: #fff; font-family: Arial, 'Helvetica', sans-serif;
+    page-break-after: always; break-after: page;
   }
+  .label:last-child { page-break-after: avoid; break-after: avoid; }
 
-  /* Row 1: ชื่อสินค้า (ซ้าย) + ราคา (ขวา) */
-  .top {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    flex-shrink: 0;
-  }
+  /* แถว 1: ชื่อสินค้า (ซ้าย) + ราคา (ขวา)
+     เพิ่มขอบปลอดภัยด้านขวา 1.8mm กันคำว่า "บาท" โดนตัดขอบ */
+  .top { display: flex; justify-content: space-between; align-items: flex-start;
+         flex-shrink: 0; padding: 0 1.8mm 0 0.3mm; }
   .name {
-    font-size: 7pt;
-    font-weight: 700;
-    color: #000;
-    max-width: 33mm;
-    line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 7pt; font-weight: 700; color: #000; max-width: 30mm; line-height: 1.15;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .price-box { text-align: right; flex-shrink: 0; margin-left: 1mm; }
-  .price { font-size: 11pt; font-weight: 900; color: #000; line-height: 1; }
-  .baht  { font-size: 5pt; color: #444; text-align: right; }
+  .price-box { text-align: right; flex-shrink: 0; margin-left: 1mm; white-space: nowrap; }
+  .price { font-size: 11pt; font-weight: 900; color: #000; }
+  .baht  { font-size: 6pt; color: #000; }
 
-  /* Row 2: SKU (รหัสสินค้า) เหนือ barcode */
-  .sku-top {
-    font-size: 6pt;
-    font-weight: 700;
-    color: #000;
-    text-align: center;
-    font-family: 'Courier New', monospace;
-    letter-spacing: 0.4pt;
-    margin-top: 0.5mm;
-    flex-shrink: 0;
+  /* แถว 2: Barcode (กลาง) */
+  .bc { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  /* bitmap: ห้าม smooth/scale เพื่อให้เส้นคมตรงกับ dot ของหัวพิมพ์ */
+  .bc canvas {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: crisp-edges;
   }
 
-  /* Row 3: Barcode */
-  .bc {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 0;
-    padding: 0 0.5mm;
-    background: #fff;
+  /* แถว 3: SKU (ใต้ barcode เหมือน Zort) */
+  .sku {
+    font-size: 8pt; font-weight: 700; color: #000; text-align: center;
+    font-family: 'Courier New', monospace; letter-spacing: 0.3pt;
+    flex-shrink: 0; margin-top: 0.2mm;
+    white-space: nowrap; overflow: hidden;
   }
-  .bc canvas { max-width: 100%; max-height: 13mm; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
-
-  /* Row 4: Lot ใต้ barcode */
-  .lot-row {
-    font-size: 6pt;
-    font-weight: 600;
-    color: #222;
-    text-align: center;
-    font-family: 'Courier New', monospace;
-    margin-top: 0.3mm;
-    flex-shrink: 0;
+  /* แถว 4: Lot (ถ้ามี) */
+  .lot {
+    font-size: 6.5pt; font-weight: 700; color: #000; text-align: center;
+    font-family: 'Courier New', monospace; flex-shrink: 0;
   }
 </style>
 </head><body>
 ${labelPages.map((p, i) => `
-<div class="page">
-  <div class="label">
-    <div class="top">
-      <div class="name">${escHtml(p.name)}</div>
-      <div class="price-box">
-        <div class="price">${escHtml(p.price)}</div>
-        <div class="baht">บาท</div>
-      </div>
-    </div>
-    <div class="sku-top">${escHtml(p.sku)}</div>
-    <div class="bc"><canvas id="bc${i}"></canvas></div>
-    <div class="lot-row">${p.lot ? 'Lot: '+escHtml(p.lot) : ''}</div>
+<div class="label">
+  <div class="top">
+    <div class="name">${escHtml(p.name)}</div>
+    <div class="price-box"><span class="price">${escHtml(p.price)}</span> <span class="baht">บาท</span></div>
   </div>
+  <div class="bc"><canvas id="bc${i}"></canvas></div>
+  <div class="sku">${escHtml(p.sku)}</div>
+  ${p.lot ? `<div class="lot">Lot: ${escHtml(p.lot)}</div>` : ''}
 </div>`).join('')}
 <script>
+function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+var DPI = 203, MM = 25.4;          // หัวพิมพ์ GP-1324D = 203 dpi
+var PRINT_MM = 48;                 // พื้นที่พิมพ์ปลอดภัย (เว้นขอบ ~1mm ต่อข้าง จาก 50mm)
+var maxDots = Math.floor(PRINT_MM * DPI / MM);   // ~384 dot
 var SKUS = ${JSON.stringify(labelPages.map(p => p.sku))};
-window.onload = function() {
-  // วาดบาร์โค้ดเป็น canvas จำนวนเต็ม dot + quiet zone + fit ความกว้างป้าย -> สแกนติดแม้ SKU ยาว
-  var DPI = 203, dpmm = DPI / 25.4;        // หัวพิมพ์เทอร์มอล GP-1324D 203dpi
-  var availMM = 44, qz = 10, hMM = 12;     // ความกว้างบาร์โค้ดที่พิมพ์ได้ / quiet zone (โมดูล) / ความสูง
-  var maxDots = Math.floor(availMM * dpmm);
-  var hDots = Math.round(hMM * dpmm);
-  SKUS.forEach(function(sku, i) {
-    var cv = document.getElementById('bc' + i);
-    if (!cv) return;
+SKUS.forEach(function(sku, i){
+  var c = document.getElementById('bc'+i);
+  if (!c) return;
+  try {
+    // 1) วัดจำนวนโมดูลก่อน (width:1, margin:0 → canvas.width = จำนวนโมดูล)
+    JsBarcode(c, sku, { format:'CODE128', width:1, height:10, displayValue:false, margin:0 });
+    var modules = c.width || 1;
+    // 2) ความกว้างแท่ง = จำนวนเต็มของ dot ที่ใหญ่สุดเท่าที่ใส่ได้ (1–4) เพื่อให้คมและพอดีขอบ
+    //    ⭐ v31: ต้องยอม 1 dot ได้ — SKU ยาว (เช่น Defect 16 ตัว) ถ้าบังคับขั้นต่ำ 2 จะกว้างเกิน 50mm ล้นขอบ สแกนไม่ติด
+    var dpm = Math.max(1, Math.min(4, Math.floor(maxDots / (modules + 8))));
+    var bars = modules * dpm;
+    // 3) quiet zone (ขอบขาว) แบบ dynamic: SKU สั้น = ขอบเยอะ, SKU ยาว = ขอบพอดี ไม่ล้น
+    var qz = Math.max(4, Math.min(24, Math.floor((maxDots - bars) / 2)));
+    var hDots = Math.round(13 * DPI / MM);       // สูงบาร์โค๊ด ~13mm
+    // 4) วาดจริงที่ dot จำนวนเต็ม + quiet zone
+    JsBarcode(c, sku, { format:'CODE128', width:dpm, height:hDots, displayValue:false,
+      margin:0, marginTop:0, marginBottom:0, marginLeft:qz, marginRight:qz });
+    // 5) กำหนดขนาดจริงเป็น mm ให้ 1 pixel = 1 dot ที่ 203dpi (พิมพ์ scale 100%)
+    c.style.width  = (c.width  * MM / DPI).toFixed(2) + 'mm';
+    c.style.height = (c.height * MM / DPI).toFixed(2) + 'mm';
+  } catch(e) {
     try {
-      // วัดจำนวนโมดูลที่ width=1 ก่อน
-      var tmp = document.createElement('canvas');
-      JsBarcode(tmp, sku, { format: 'CODE128', width: 1, height: 10, displayValue: false, margin: 0 });
-      var modules = tmp.width || 1;
-      // เลือกความกว้างแท่ง (dot/โมดูล) เป็นจำนวนเต็ม ให้ทั้งบาร์โค้ด+quiet zone พอดีความกว้างป้าย
-      var dpm = Math.max(1, Math.min(4, Math.floor(maxDots / (modules + 2 * qz))));
-      JsBarcode(cv, sku, { format: 'CODE128', width: dpm, height: hDots, displayValue: false, margin: 0, marginLeft: qz * dpm, marginRight: qz * dpm });
-      cv.style.width = (cv.width / dpmm).toFixed(2) + 'mm';
-      cv.style.height = (cv.height / dpmm).toFixed(2) + 'mm';
-    } catch (e) {
-      try { JsBarcode(cv, 'INVALID', { format: 'CODE128', width: 2, height: hDots, displayValue: false, margin: 0 }); } catch (_) {}
-    }
-  });
-  setTimeout(function(){ window.print(); }, 600);
-};
+      JsBarcode(c, 'INVALID', { format:'CODE128', width:2, height:80, displayValue:false, margin:16 });
+      c.style.width  = (c.width  * MM / DPI).toFixed(2) + 'mm';
+      c.style.height = (c.height * MM / DPI).toFixed(2) + 'mm';
+    } catch(_) {}
+  }
+});
+setTimeout(function(){ window.print(); }, 500);
 <\/script>
 </body></html>`);
   win.document.close();
@@ -914,6 +961,147 @@ function toast(msg, type = 'ok') {
   t.style.color = type === 'err' ? '#fff' : '#0a2015';
   t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ─── A5 STICKER SHEET MODE (24-up · Canon GX7000 inkjet) — v29 ───
+// พิมพ์ลงแผ่นสติกเกอร์ A5 หลายดวง/แผ่น · จูนตำแหน่งได้ + พิมพ์กรอบเทสต์ · ไม่แตะโหมดเทอร์มอลเดิม
+const A5_CAL_DEFAULT = { paperW:160, paperH:224, cols:3, rows:8, mTop:5, mLeft:4, cellW:50, cellH:26, gapX:2, gapY:1.5, startCell:1, bcHeight:15 };
+const A5_KEYS = ['paperW','paperH','cols','rows','mTop','mLeft','cellW','cellH','gapX','gapY','startCell','bcHeight'];
+
+function getA5Cal() {
+  try { return Object.assign({}, A5_CAL_DEFAULT, JSON.parse(localStorage.getItem('bc_a5_cal') || '{}')); }
+  catch (e) { return Object.assign({}, A5_CAL_DEFAULT); }
+}
+function saveA5Cal(c) { try { localStorage.setItem('bc_a5_cal', JSON.stringify(c)); } catch (e) {} }
+
+function openA5Settings() {
+  const c = getA5Cal();
+  A5_KEYS.forEach(k => { const el = document.getElementById('a5_' + k); if (el) el.value = c[k]; });
+  document.getElementById('a5Modal').style.display = 'flex';
+}
+function closeA5Settings() { document.getElementById('a5Modal').style.display = 'none'; }
+
+function readA5Form() {
+  const c = getA5Cal();
+  A5_KEYS.forEach(k => {
+    const el = document.getElementById('a5_' + k);
+    if (el && el.value !== '') c[k] = parseFloat(el.value);
+  });
+  c.cols = Math.max(1, Math.round(c.cols || 1));
+  c.rows = Math.max(1, Math.round(c.rows || 1));
+  c.startCell = Math.max(1, Math.round(c.startCell || 1));
+  return c;
+}
+function applyA5Settings() { saveA5Cal(readA5Form()); toast('บันทึกค่าแผ่น A5 แล้ว ✅'); }
+
+// ดึงป้ายที่เลือกจากพรีวิว (ใช้ selection เดียวกับโหมดเทอร์มอล)
+function collectSelectedLabels() {
+  return Array.from(document.querySelectorAll('.label-card[data-selected="true"]')).map(card => {
+    const name  = card.querySelector('.label-name').textContent.trim();
+    const price = card.querySelector('.label-price').textContent.trim();
+    const sku   = card.querySelector('.label-sku').textContent.trim();
+    const lotEl = card.querySelector('.label-lot');
+    const lot   = lotEl ? (lotEl.dataset.lot || '') : '';
+    return { name, price, sku, lot };
+  });
+}
+
+function a5CellStyle(i, cal) {
+  const col = i % cal.cols, row = Math.floor(i / cal.cols);
+  const left = cal.mLeft + col * (cal.cellW + cal.gapX);
+  const top  = cal.mTop  + row * (cal.cellH + cal.gapY);
+  return 'left:' + left + 'mm;top:' + top + 'mm;width:' + cal.cellW + 'mm;height:' + cal.cellH + 'mm;';
+}
+
+function a5Html(sheets, cal, testMode) {
+  const bcPx = Math.max(20, Math.round(cal.bcHeight * 3.78));  // mm → px สำหรับ JsBarcode
+  const nameMax = Math.max(10, cal.cellW - 19);
+  let bcSeq = 0;
+  const skuList = [];
+  const sheetsHtml = sheets.map(cells => {
+    const cellsHtml = cells.map((lb, i) => {
+      if (testMode) {
+        return '<div class="cell test" style="' + a5CellStyle(i, cal) + '">' + (i + 1) + '</div>';
+      }
+      if (!lb) return '';
+      const id = 'bc' + (bcSeq++);
+      skuList.push({ id: id, sku: lb.sku });
+      return '<div class="cell" style="' + a5CellStyle(i, cal) + '">' +
+        '<div class="c-top"><span class="c-name">' + escHtml(lb.name) + '</span>' +
+        '<span class="c-price">' + escHtml(lb.price) + ' <small>บาท</small></span></div>' +
+        '<div class="c-bc"><canvas id="' + id + '"></canvas></div>' +
+        '<div class="c-sku">' + escHtml(lb.sku) + '</div>' +
+        (lb.lot ? '<div class="c-lot">Lot: ' + escHtml(lb.lot) + '</div>' : '') +
+        '</div>';
+    }).join('');
+    return '<div class="sheet">' + cellsHtml + '</div>';
+  }).join('');
+
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
+'<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"><\/script>' +
+'<style>' +
+'@page { size: ' + cal.paperW + 'mm ' + cal.paperH + 'mm; margin: 0; }' +
+'* { box-sizing:border-box; margin:0; padding:0; }' +
+'html,body { width:' + cal.paperW + 'mm; background:#fff; font-family:Arial,"Helvetica",sans-serif; }' +
+'.sheet { position:relative; width:' + cal.paperW + 'mm; height:' + cal.paperH + 'mm; page-break-after:always; break-after:page; overflow:hidden; }' +
+'.sheet:last-child { page-break-after:avoid; break-after:avoid; }' +
+'.cell { position:absolute; overflow:hidden; display:flex; flex-direction:column; padding:1mm 1.5mm 3.5mm; }' +  /* v29b: เว้นล่าง 3.5mm กัน SKU แถวสุดท้ายหลุดเขตพิมพ์ */
+'.cell.test { border:0.3mm dashed #e00; align-items:center; justify-content:center; color:#e00; font-size:9pt; font-weight:700; }' +
+'.c-top { display:flex; justify-content:space-between; align-items:flex-start; flex-shrink:0; padding:0 0.3mm; }' +
+'.c-name { font-size:7pt; font-weight:700; color:#000; max-width:' + nameMax + 'mm; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.15; }' +
+'.c-price { font-size:11pt; font-weight:900; color:#000; white-space:nowrap; margin-left:1mm; line-height:1; }' +
+'.c-price small { font-size:6pt; font-weight:400; }' +
+'.c-bc { flex:1; display:flex; align-items:center; justify-content:center; min-height:0; width:100%; }' +
+'.c-bc canvas { max-width:100%; height:auto; image-rendering:pixelated; image-rendering:crisp-edges; display:block; }' +
+'.c-sku { font-size:8pt; font-weight:700; color:#000; text-align:center; font-family:"Courier New",monospace; letter-spacing:.3pt; white-space:nowrap; overflow:hidden; flex-shrink:0; }' +
+'.c-lot { font-size:6.5pt; color:#000; text-align:center; font-family:"Courier New",monospace; flex-shrink:0; }' +
+'</style></head><body>' +
+sheetsHtml +
+'<script>' +
+'var SK = ' + JSON.stringify(skuList) + ';' +
+'var DPI=300, USABLE=' + (cal.cellW - 4) + ', BCH=' + cal.bcHeight + ';' +   /* v29c: วาด canvas จำนวนเต็ม dot (เหมือนโหมดเทอร์มอลที่สแกนติด) — SVG ยืดอัดดวงทำให้แท่งเบลอ สแกนไม่ติด */
+'function fitBC(id, sku){ var c=document.getElementById(id); if(!c) return;' +
+'  try {' +
+'    JsBarcode(c, sku, { format:"CODE128", width:1, height:10, displayValue:false, margin:0 });' +   /* วัดจำนวนโมดูล */
+'    var modules=c.width||1;' +
+'    var maxDots=Math.floor(USABLE*DPI/25.4), qz=10;' +   /* quiet zone 10 โมดูล */
+'    var dpm=Math.max(2, Math.min(5, Math.floor(maxDots/(modules+2*qz))));' +   /* ความกว้างแท่ง = จำนวนเต็ม dot ให้พอดีดวง */
+'    var qzPx=qz*dpm, hDots=Math.round(BCH*DPI/25.4);' +
+'    JsBarcode(c, sku, { format:"CODE128", width:dpm, height:hDots, displayValue:false, margin:0, marginLeft:qzPx, marginRight:qzPx });' +
+'    c.style.width=(c.width/DPI*25.4).toFixed(2)+"mm"; c.style.height=(c.height/DPI*25.4).toFixed(2)+"mm";' +
+'  } catch(e){ try { JsBarcode(c, "INVALID", {format:"CODE128",width:2,height:60,displayValue:false,margin:16}); c.style.width=(c.width/DPI*25.4).toFixed(2)+"mm"; c.style.height=(c.height/DPI*25.4).toFixed(2)+"mm"; } catch(_){ return; } } }' +
+'SK.forEach(function(o){ fitBC(o.id, o.sku); });' +
+'setTimeout(function(){ window.print(); }, 500);' +
+'<\/script></body></html>';
+}
+
+function printSheetA5() {
+  const cal = getA5Cal();
+  const perCell = cal.cols * cal.rows;
+  const labels = collectSelectedLabels();
+  if (!labels.length) { toast('ไม่มีป้ายที่เลือก', 'err'); return; }
+
+  const sheets = [];
+  let cur = new Array(perCell).fill(null);
+  let pos = Math.min(perCell - 1, cal.startCell - 1);  // เริ่มดวงที่ (เฉพาะแผ่นแรก)
+  labels.forEach(lb => {
+    if (pos >= perCell) { sheets.push(cur); cur = new Array(perCell).fill(null); pos = 0; }
+    cur[pos] = lb; pos++;
+  });
+  sheets.push(cur);
+
+  const win = window.open('', '_blank', 'width=720,height=920');
+  win.document.write(a5Html(sheets, cal, false));
+  win.document.close();
+}
+
+function printTestGridA5() {
+  const cal = getA5Cal();
+  const perCell = cal.cols * cal.rows;
+  const cur = new Array(perCell).fill('TEST');
+  const win = window.open('', '_blank', 'width=720,height=920');
+  win.document.write(a5Html([cur], cal, true));
+  win.document.close();
 }
 
 // ─── INIT ───

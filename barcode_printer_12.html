@@ -327,7 +327,7 @@
 
 <header>
   <div class="logo">🏷️ Barcode<span>Printer</span></div>
-  <div style="font-size:12px;color:var(--muted);">Code128 · 50×25mm <span style="display:inline-block;background:#42f5a4;color:#042b1a;font-weight:800;font-size:13px;padding:4px 13px;border-radius:14px;margin-left:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);">📌 เวอร์ชัน v33 — ตัวล่าสุด (เพิ่มหลาย SKU)</span></div>
+  <div style="font-size:12px;color:var(--muted);">Code128 · 50×25mm <span style="display:inline-block;background:#42f5a4;color:#042b1a;font-weight:800;font-size:13px;padding:4px 13px;border-radius:14px;margin-left:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);">📌 เวอร์ชัน v34 — ตัวล่าสุด (เพิ่มหลาย SKU)</span></div>
   <div id="fbStatus" style="display:flex;align-items:center;gap:6px;font-size:12px;padding:5px 12px;border-radius:20px;background:var(--surface2);border:1px solid var(--border);">
     <span id="fbDot" style="width:8px;height:8px;border-radius:50%;background:#888;flex-shrink:0;"></span>
     <span id="fbText" style="color:var(--muted);">กำลังเชื่อมต่อ...</span>
@@ -630,25 +630,41 @@ async function addBulkSkus(){
   const ta = document.getElementById('bulkSkuInput');
   const statusEl = document.getElementById('bulkSkuStatus');
   const btn = document.getElementById('btnBulkAdd');
-  // แยกด้วย ขึ้นบรรทัด / คอมมา / เว้นวรรค แล้วตัดซ้ำ (คงลำดับ)
-  const skus = [...new Set((ta.value || '').split(/[\s,]+/).map(s=>s.trim()).filter(Boolean))];
-  if(!skus.length){ toast('วางรหัส SKU ก่อน', 'err'); return; }
+  // แยกด้วย ขึ้นบรรทัด / คอมมา / เว้นวรรค · ตัดซ้ำในก้อน + ข้ามตัวที่มีในลิสต์แล้ว (กันซ้ำข้ามรอบ)
+  const raw = (ta.value || '').split(/[\s,]+/).map(function(s){ return s.trim(); }).filter(Boolean);
+  const existing = new Set(products.map(function(p){ return p.sku; }));
+  const seen = new Set();
+  const skus = []; let skipped = 0;
+  raw.forEach(function(s){
+    if(seen.has(s)) return; seen.add(s);
+    if(existing.has(s)){ skipped++; return; }
+    skus.push(s);
+  });
+  if(!skus.length){
+    toast(skipped ? 'ทุกตัวมีอยู่ในลิสต์แล้ว — ไม่เพิ่มซ้ำ' : 'วางรหัส SKU ก่อน', 'err');
+    if(statusEl && skipped) statusEl.textContent = '⚠️ ทุกตัวมีอยู่ในลิสต์แล้ว ' + skipped + ' ตัว — ไม่เพิ่มซ้ำ';
+    return;
+  }
   _bulkRunning = true; if(btn) btn.disabled = true;
   let found = 0; const notFound = [];
   const CHUNK = 5;
-  for(let i=0;i<skus.length;i+=CHUNK){
-    const batch = skus.slice(i,i+CHUNK);
-    const data = await Promise.all(batch.map(lookupSkuData));
-    batch.forEach(function(sku, j){
-      const d = data[j];
-      const hit = !!(d && (d.name || d.price != null));
-      addProduct({ sku: sku, name: (d && d.name) ? d.name : sku, price: (d && d.price != null) ? d.price : '' });
-      if(hit) found++; else notFound.push(sku);
-    });
-    if(statusEl) statusEl.textContent = 'กำลังเพิ่ม... ' + Math.min(i+CHUNK, skus.length) + '/' + skus.length;
+  try {
+    for(let i=0;i<skus.length;i+=CHUNK){
+      const batch = skus.slice(i,i+CHUNK);
+      const data = await Promise.all(batch.map(lookupSkuData));
+      batch.forEach(function(sku, j){
+        const d = data[j];
+        const hit = !!(d && (d.name || d.price != null));
+        addProduct({ sku: sku, name: (d && d.name) ? d.name : sku, price: (d && d.price != null) ? d.price : '' });
+        if(hit) found++; else notFound.push(sku);
+      });
+      if(statusEl) statusEl.textContent = 'กำลังเพิ่ม... ' + Math.min(i+CHUNK, skus.length) + '/' + skus.length;
+    }
+  } finally {
+    _bulkRunning = false; if(btn) btn.disabled = false;
   }
-  _bulkRunning = false; if(btn) btn.disabled = false;
-  let msg = '✅ เพิ่มครบ ' + skus.length + ' ตัว (เจอใน Zort ' + found + ')';
+  let msg = '✅ เพิ่ม ' + skus.length + ' ตัว (เจอใน Zort ' + found + ')';
+  if(skipped) msg += ' · ข้ามที่มีอยู่แล้ว ' + skipped + ' ตัว';
   if(notFound.length) msg += '\n⚠️ ไม่เจอใน Zort ' + notFound.length + ' ตัว — ใส่ชื่อ=รหัส ราคา 0 ให้ (แก้เองได้): ' + notFound.join(', ');
   if(statusEl) statusEl.textContent = msg;
   toast('เพิ่มหลาย SKU แล้ว ' + skus.length + ' ตัว ✅');

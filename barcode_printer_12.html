@@ -768,7 +768,7 @@ function printLabels() {
     padding: 0 0.5mm;
     background: #fff;
   }
-  .bc svg { width: 100%; max-height: 12mm; display: block; }
+  .bc canvas { max-width: 100%; max-height: 13mm; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
 
   /* Row 4: Lot ใต้ barcode */
   .lot-row {
@@ -793,24 +793,35 @@ ${labelPages.map((p, i) => `
       </div>
     </div>
     <div class="sku-top">${escHtml(p.sku)}</div>
-    <div class="bc"><svg id="bc${i}"></svg></div>
+    <div class="bc"><canvas id="bc${i}"></canvas></div>
     <div class="lot-row">${p.lot ? 'Lot: '+escHtml(p.lot) : ''}</div>
   </div>
 </div>`).join('')}
 <script>
-function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+var SKUS = ${JSON.stringify(labelPages.map(p => p.sku))};
 window.onload = function() {
-  ${labelPages.map((p, i) => `
-  try {
-    JsBarcode('#bc${i}', ${JSON.stringify(p.sku)}, {
-      format: 'CODE128',
-      width: 3.0,
-      height: 50,
-      displayValue: false,
-      margin: 8
-    });
-  } catch(e) {}
-  `).join('')}
+  // วาดบาร์โค้ดเป็น canvas จำนวนเต็ม dot + quiet zone + fit ความกว้างป้าย -> สแกนติดแม้ SKU ยาว
+  var DPI = 203, dpmm = DPI / 25.4;        // หัวพิมพ์เทอร์มอล GP-1324D 203dpi
+  var availMM = 44, qz = 10, hMM = 12;     // ความกว้างบาร์โค้ดที่พิมพ์ได้ / quiet zone (โมดูล) / ความสูง
+  var maxDots = Math.floor(availMM * dpmm);
+  var hDots = Math.round(hMM * dpmm);
+  SKUS.forEach(function(sku, i) {
+    var cv = document.getElementById('bc' + i);
+    if (!cv) return;
+    try {
+      // วัดจำนวนโมดูลที่ width=1 ก่อน
+      var tmp = document.createElement('canvas');
+      JsBarcode(tmp, sku, { format: 'CODE128', width: 1, height: 10, displayValue: false, margin: 0 });
+      var modules = tmp.width || 1;
+      // เลือกความกว้างแท่ง (dot/โมดูล) เป็นจำนวนเต็ม ให้ทั้งบาร์โค้ด+quiet zone พอดีความกว้างป้าย
+      var dpm = Math.max(1, Math.min(4, Math.floor(maxDots / (modules + 2 * qz))));
+      JsBarcode(cv, sku, { format: 'CODE128', width: dpm, height: hDots, displayValue: false, margin: 0, marginLeft: qz * dpm, marginRight: qz * dpm });
+      cv.style.width = (cv.width / dpmm).toFixed(2) + 'mm';
+      cv.style.height = (cv.height / dpmm).toFixed(2) + 'mm';
+    } catch (e) {
+      try { JsBarcode(cv, 'INVALID', { format: 'CODE128', width: 2, height: hDots, displayValue: false, margin: 0 }); } catch (_) {}
+    }
+  });
   setTimeout(function(){ window.print(); }, 600);
 };
 <\/script>
